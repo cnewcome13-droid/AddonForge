@@ -1,0 +1,21 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+	"files": {
+		"includes": [
+			"ui/**/*.js",
+			"scripts/**/*.js",
+			"scripts/**/*.mjs",
+			"site/**/*.js"
+		]
+	},
+	"formatter": { "enabled": false },
+	"assist": { "enabled": false },
+	"linter": {
+		"rules": {
+			"preset": "recommended",
+			"style": "off",
+			"complexity": "off",
+			"suspicious": { "useIterableCallbackReturn": "off" }
+		}
+	}
+}
