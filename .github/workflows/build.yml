@@ -11,6 +11,10 @@ on:
       - "catalog/**"
       - "**.md"
 
+# Tests and checks only read the repository.
+permissions:
+  contents: read
+
 jobs:
   test:
     strategy:
