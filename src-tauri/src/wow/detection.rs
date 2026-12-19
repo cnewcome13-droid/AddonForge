@@ -20,22 +20,16 @@ pub fn detect_installations() -> Vec<WowInstall> {
     let database = if cfg!(target_os = "macos") {
         Some(PathBuf::from("/Users/Shared/Battle.net/Agent/product.db"))
     } else {
-        std::env::var_os("PROGRAMDATA")
-            .map(|path| PathBuf::from(path).join("Battle.net/Agent/product.db"))
+        std::env::var_os("PROGRAMDATA").map(|path| PathBuf::from(path).join("Battle.net/Agent/product.db"))
     };
     if let Some(bytes) = database.as_deref().and_then(read_metadata) {
         candidates.extend(database_paths(&bytes));
     }
-    if let Some(bytes) = dirs::config_dir()
-        .map(|path| path.join("Battle.net/Battle.net.config"))
-        .as_deref()
-        .and_then(read_metadata)
+    if let Some(bytes) =
+        dirs::config_dir().map(|path| path.join("Battle.net/Battle.net.config")).as_deref().and_then(read_metadata)
     {
         if let Ok(config) = serde_json::from_slice::<serde_json::Value>(&bytes) {
-            if let Some(path) = config
-                .pointer("/Client/Install/DefaultInstallPath")
-                .and_then(|p| p.as_str())
-            {
+            if let Some(path) = config.pointer("/Client/Install/DefaultInstallPath").and_then(|p| p.as_str()) {
                 let path = PathBuf::from(path);
                 if path.is_absolute() {
                     candidates.push((path.join("World of Warcraft"), None));
@@ -51,11 +45,7 @@ pub fn detect_installations() -> Vec<WowInstall> {
 fn read_metadata(path: &Path) -> Option<Vec<u8>> {
     const LIMIT: u64 = 8 * 1024 * 1024;
     let mut bytes = Vec::new();
-    fs::File::open(path)
-        .ok()?
-        .take(LIMIT + 1)
-        .read_to_end(&mut bytes)
-        .ok()?;
+    fs::File::open(path).ok()?.take(LIMIT + 1).read_to_end(&mut bytes).ok()?;
     (bytes.len() as u64 <= LIMIT).then_some(bytes)
 }
 
@@ -104,11 +94,7 @@ fn fields(mut bytes: &[u8]) -> Option<Vec<(u64, &[u8])>> {
 }
 
 fn field<'a>(fields: &[(u64, &'a [u8])], tag: u64) -> Option<&'a [u8]> {
-    fields
-        .iter()
-        .rev()
-        .find(|(number, _)| *number == tag)
-        .map(|(_, bytes)| *bytes)
+    fields.iter().rev().find(|(number, _)| *number == tag).map(|(_, bytes)| *bytes)
 }
 
 fn text_field<'a>(fields: &[(u64, &'a [u8])], tag: u64) -> Option<&'a str> {
@@ -117,11 +103,7 @@ fn text_field<'a>(fields: &[(u64, &'a [u8])], tag: u64) -> Option<&'a str> {
 
 fn database_paths(bytes: &[u8]) -> Vec<(PathBuf, Option<String>)> {
     let mut paths = Vec::new();
-    for (_, product) in fields(bytes)
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|(tag, _)| *tag == 1)
-    {
+    for (_, product) in fields(bytes).unwrap_or_default().into_iter().filter(|(tag, _)| *tag == 1) {
         let Some(product) = fields(product) else {
             continue;
         };
@@ -170,9 +152,7 @@ fn folder_product(folder: &str) -> Option<&'static str> {
 }
 
 fn client_type(product: &str) -> Option<&'static str> {
-    if product == "wow_classic_beta"
-        || (product.starts_with("wow_") && product.split('_').any(|s| s == "forever"))
-    {
+    if product == "wow_classic_beta" || (product.starts_with("wow_") && product.split('_').any(|s| s == "forever")) {
         Some("forever")
     } else if matches!(
         product,
@@ -184,10 +164,7 @@ fn client_type(product: &str) -> Option<&'static str> {
             | "wow_anniversary_ptr"
     ) {
         Some("classic")
-    } else if matches!(
-        product,
-        "wow" | "wowt" | "wow_beta" | "wow_ptr" | "wow_xptr"
-    ) {
+    } else if matches!(product, "wow" | "wowt" | "wow_beta" | "wow_ptr" | "wow_xptr") {
         Some("retail")
     } else {
         None
@@ -224,11 +201,7 @@ fn client_at(path: &Path, hint: Option<&str>) -> Option<WowInstall> {
     let product = if folder == "_forever_" {
         Some("wow_forever")
     } else {
-        marker
-            .as_deref()
-            .filter(|code| client_type(code).is_some())
-            .or_else(|| folder_product(&folder))
-            .or(hint)
+        marker.as_deref().filter(|code| client_type(code).is_some()).or_else(|| folder_product(&folder)).or(hint)
     }?;
     let flavor = client_type(product)?.to_owned();
     if !executable_present(path) {
@@ -236,12 +209,7 @@ fn client_at(path: &Path, hint: Option<&str>) -> Option<WowInstall> {
     }
     let label = super::product_flavor(product).1;
     let product = marker.as_deref().unwrap_or(product).to_owned();
-    Some(WowInstall {
-        path: readable_path(&fs::canonicalize(path).ok()?),
-        product,
-        flavor,
-        label,
-    })
+    Some(WowInstall { path: readable_path(&fs::canonicalize(path).ok()?), product, flavor, label })
 }
 
 /// Return ordinary drive/UNC paths while retaining canonical keys for deduplication.
@@ -279,11 +247,7 @@ fn clients_at(candidates: Vec<(PathBuf, Option<String>)>) -> Vec<WowInstall> {
     };
     for (root, hint) in candidates {
         let is_client = check(&root, hint.as_deref())
-            || root
-                .file_name()
-                .and_then(|s| s.to_str())
-                .and_then(folder_product)
-                .is_some();
+            || root.file_name().and_then(|s| s.to_str()).and_then(folder_product).is_some();
         let parent = if is_client { root.parent() } else { None };
         for directory in std::iter::once(root.as_path()).chain(parent) {
             let Ok(key) = fs::canonicalize(directory) else {
@@ -316,24 +280,12 @@ mod tests {
     #[test]
     fn returned_paths_use_ordinary_drive_and_unc_forms() {
         for (canonical, expected) in [
-            (
-                r"\\?\D:\Games\World of Warcraft\_forever_",
-                r"D:\Games\World of Warcraft\_forever_",
-            ),
-            (
-                r"\\?\UNC\server\games\_forever_",
-                r"\\server\games\_forever_",
-            ),
+            (r"\\?\D:\Games\World of Warcraft\_forever_", r"D:\Games\World of Warcraft\_forever_"),
+            (r"\\?\UNC\server\games\_forever_", r"\\server\games\_forever_"),
             (r"D:\Games\_forever_", r"D:\Games\_forever_"),
             (r"\\server\games\_forever_", r"\\server\games\_forever_"),
-            (
-                "/Applications/World of Warcraft/_forever_",
-                "/Applications/World of Warcraft/_forever_",
-            ),
-            (
-                r"\\?\Volume{example}\_forever_",
-                r"\\?\Volume{example}\_forever_",
-            ),
+            ("/Applications/World of Warcraft/_forever_", "/Applications/World of Warcraft/_forever_"),
+            (r"\\?\Volume{example}\_forever_", r"\\?\Volume{example}\_forever_"),
             (r"\\?\D:relative", r"\\?\D:relative"),
         ] {
             assert_eq!(readable_path(Path::new(canonical)), expected);
@@ -343,12 +295,8 @@ mod tests {
     struct Fixture(PathBuf);
     impl Fixture {
         fn new() -> Self {
-            let unique = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos();
-            let path =
-                std::env::temp_dir().join(format!("af-detect-{}-{unique}", std::process::id()));
+            let unique = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+            let path = std::env::temp_dir().join(format!("af-detect-{}-{unique}", std::process::id()));
             fs::create_dir(&path).unwrap();
             Self(path)
         }
@@ -433,11 +381,7 @@ mod tests {
     fn direct_custom_named_client_includes_siblings_and_accepts_arm_executables() {
         let fixture = Fixture::new();
         let direct = fixture.client("Renamed client", "WowB-arm64.exe");
-        fs::write(
-            direct.join(".flavor.info"),
-            "Product Flavor!STRING:0\nwow_classic_beta\n",
-        )
-        .unwrap();
+        fs::write(direct.join(".flavor.info"), "Product Flavor!STRING:0\nwow_classic_beta\n").unwrap();
         fixture.client("_retail_", "Wow-arm64.exe");
         let found = clients_at(database_paths(&database(&direct, "wow")));
         assert_eq!(found.len(), 2);
@@ -453,10 +397,7 @@ mod tests {
             let path = fixture.client("_forever_", name);
             let found = clients_at(vec![(path.clone(), None)]);
             assert_eq!(found.len(), 1, "{name}");
-            assert_eq!(
-                found[0].path,
-                readable_path(&fs::canonicalize(path).unwrap())
-            );
+            assert_eq!(found[0].path, readable_path(&fs::canonicalize(path).unwrap()));
             assert_eq!(found[0].flavor, "forever");
         }
     }
@@ -509,15 +450,8 @@ mod tests {
         let path = fixture.0.join("_forever_");
         fs::create_dir_all(path.join("World of Warcraft.app/Contents/MacOS")).unwrap();
         assert!(client_at(&path, None).is_none());
-        fixture.client(
-            "_forever_",
-            "World of Warcraft.app/Contents/MacOS/World of Warcraft",
-        );
-        fs::write(
-            path.join(".flavor.info"),
-            "Product Flavor!STRING:0\nwow_unknown\n",
-        )
-        .unwrap();
+        fixture.client("_forever_", "World of Warcraft.app/Contents/MacOS/World of Warcraft");
+        fs::write(path.join(".flavor.info"), "Product Flavor!STRING:0\nwow_unknown\n").unwrap();
         let found = client_at(&path, None).unwrap();
         assert_eq!(found.flavor, "forever");
         assert_eq!(found.product, "wow_unknown");

@@ -65,9 +65,8 @@ pub fn to_trash(paths: &[PathBuf]) -> Result<(), String> {
             target = trash.join(format!("{name} {n}"));
             n += 1;
         }
-        fs::rename(path, &target).map_err(|e| {
-            format!("could not move {name} to the Trash ({e}); move it there in Finder instead")
-        })?;
+        fs::rename(path, &target)
+            .map_err(|e| format!("could not move {name} to the Trash ({e}); move it there in Finder instead"))?;
     }
     Ok(())
 }
@@ -208,8 +207,12 @@ mod tests {
         let root = std::env::temp_dir().join(format!("af-recycle-live-{}", unique()));
         let addon = root.join("HealBot");
         fs::create_dir_all(addon.join("sub")).unwrap();
-        fs::write(addon.join("HealBot.toc"), "## Version: 1
-").unwrap();
+        fs::write(
+            addon.join("HealBot.toc"),
+            "## Version: 1
+",
+        )
+        .unwrap();
         fs::write(addon.join("sub").join("settings.lua"), "user config").unwrap();
         to_trash(&[addon.clone()]).unwrap();
         assert!(!addon.exists(), "the folder should have left the disk");

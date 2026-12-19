@@ -13,10 +13,7 @@ fn curseforge_key() -> Option<String> {
     println!("cargo:rerun-if-changed={}", file.display());
     let from_env = env::var("ADDONFORGE_CURSEFORGE_KEY").ok();
     let from_file = fs::read_to_string(&file).ok();
-    from_env
-        .or(from_file)
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
+    from_env.or(from_file).map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
 }
 
 fn main() {

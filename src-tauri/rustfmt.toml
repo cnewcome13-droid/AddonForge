@@ -1,0 +1,3 @@
+# Line width close to the existing code, so formatting changed as little as possible.
+max_width = 120
+use_small_heuristics = "Max"

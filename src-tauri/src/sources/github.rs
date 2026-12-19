@@ -94,10 +94,7 @@ fn pick_asset<'a>(zips: &'a [&'a ApiAsset], asset_hint: Option<&str>) -> &'a Api
     let lower = |s: &str| s.to_ascii_lowercase();
     asset_hint
         .and_then(|h| zips.iter().find(|a| lower(&a.name).contains(&lower(h))))
-        .or_else(|| {
-            zips.iter()
-                .find(|a| lower(&a.name).contains("forever") || lower(&a.name).contains("camelot"))
-        })
+        .or_else(|| zips.iter().find(|a| lower(&a.name).contains("forever") || lower(&a.name).contains("camelot")))
         .or_else(|| {
             zips.iter().find(|a| {
                 let n = lower(&a.name);
@@ -165,11 +162,7 @@ async fn from_api_release(
             }
         }
     }
-    let zips: Vec<&ApiAsset> = rel
-        .assets
-        .iter()
-        .filter(|a| a.name.to_ascii_lowercase().ends_with(".zip"))
-        .collect();
+    let zips: Vec<&ApiAsset> = rel.assets.iter().filter(|a| a.name.to_ascii_lowercase().ends_with(".zip")).collect();
     if zips.is_empty() {
         if rel.assets.is_empty() {
             return source_archive(client, repo, &rel).await;
@@ -205,19 +198,13 @@ pub async fn resolve(
     if prerelease {
         // Newest release including pre-releases (one API call).
         let api = format!("https://api.github.com/repos/{repo}/releases?per_page=5");
-        let resp = client
-            .get(&api)
-            .header("Accept", "application/vnd.github+json")
-            .send()
-            .await?;
+        let resp = client.get(&api).header("Accept", "application/vnd.github+json").send().await?;
         if let Some(e) = api_error(resp.status().as_u16(), repo) {
             return Err(e);
         }
         let list: Vec<ApiRelease> = resp.error_for_status()?.json().await?;
-        let rel = list
-            .into_iter()
-            .find(|r| !r.draft)
-            .ok_or_else(|| anyhow::anyhow!("no GitHub release found for {repo}"))?;
+        let rel =
+            list.into_iter().find(|r| !r.draft).ok_or_else(|| anyhow::anyhow!("no GitHub release found for {repo}"))?;
         return from_api_release(client, repo, rel, asset_hint).await;
     }
 
@@ -230,11 +217,7 @@ pub async fn resolve(
 
     // No release.json: ask the API for the latest release's assets.
     let api = format!("https://api.github.com/repos/{repo}/releases/latest");
-    let resp = client
-        .get(&api)
-        .header("Accept", "application/vnd.github+json")
-        .send()
-        .await?;
+    let resp = client.get(&api).header("Accept", "application/vnd.github+json").send().await?;
     if let Some(e) = api_error(resp.status().as_u16(), repo) {
         return Err(e);
     }
