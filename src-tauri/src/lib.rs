@@ -466,7 +466,7 @@ fn build_packages(st: &AppState, cat: &Catalog, folders: &[AddonFolder]) -> Vec<
             note,
         });
     }
-    out.sort_by(|a, b| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()));
+    out.sort_by_key(|a| a.name.to_ascii_lowercase());
     out
 }
 
@@ -895,7 +895,7 @@ async fn do_backup(app: &App) -> Result<BackupResult, String> {
     }
     let flavor = folder_name(&install).trim_matches('_').to_string();
     let stamp = chrono_stamp();
-    let dir = dirs::document_dir().unwrap_or_else(|| AppState::dir()).join("AddonForge backups");
+    let dir = dirs::document_dir().unwrap_or_else(AppState::dir).join("AddonForge backups");
     // Never overwrite an earlier backup from the same minute.
     let mut dest = dir.join(format!("WTF-{flavor}-{stamp}.zip"));
     let mut n = 2;
@@ -930,7 +930,7 @@ fn chrono_stamp() -> String {
 
 #[tauri::command]
 async fn open_backups_folder() -> Result<String, String> {
-    let dir = dirs::document_dir().unwrap_or_else(|| AppState::dir()).join("AddonForge backups");
+    let dir = dirs::document_dir().unwrap_or_else(AppState::dir).join("AddonForge backups");
     std::fs::create_dir_all(&dir).map_err(err)?;
     tauri_plugin_opener::open_path(&dir, None::<&str>).map_err(err)?;
     Ok(dir.to_string_lossy().to_string())
