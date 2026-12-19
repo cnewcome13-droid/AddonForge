@@ -239,7 +239,7 @@ mod tests {
         fs::write(dir.join("libs/lib.lua"), "x=2").unwrap();
         assert_ne!(folder_fingerprint(&dir), Some(first));
         // Expected value computed by hand from the same rules.
-        let mut hs = vec![
+        let mut hs = [
             normalized_hash(b"## Title: Demo\ncore.lua\nlibs\\load.xml\n"),
             normalized_hash(b"print(1)"),
             normalized_hash(b"<Ui><Script file=\"lib.lua\"/></Ui>"),

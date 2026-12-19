@@ -11,6 +11,10 @@ on:
       - "catalog/**"
       - "**.md"
 
+# Tests and checks only read the repository.
+permissions:
+  contents: read
+
 jobs:
   test:
     strategy:
@@ -22,6 +26,8 @@ jobs:
       - name: Security check
         run: node scripts/security-check.mjs
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
@@ -30,3 +36,22 @@ jobs:
         run: cargo test
       - name: UI checks
         run: node scripts/test-ui.js
+      # Fails only on clippy's bug-finding lints; style suggestions show as warnings.
+      - name: cargo clippy
+        working-directory: src-tauri
+        run: cargo clippy --all-targets -- -D clippy::correctness -D clippy::suspicious
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Known security advisories in the Rust dependencies (RustSec database).
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - name: cargo audit
+        working-directory: src-tauri
+        run: cargo audit
+      # JavaScript lint: bug-finding rules only (see biome.json).
+      - name: Biome lint
+        run: npx --yes @biomejs/biome@2.6.11 lint
