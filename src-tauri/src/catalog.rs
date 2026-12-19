@@ -72,6 +72,23 @@ pub struct CatalogEntry {
     /// updates to people who installed before the move.
     #[serde(default)]
     pub github_moved_from: Vec<String>,
+    /// For folder names other addons also ship (several WeakAuras builds use a
+    /// `WeakAuras` folder): an installed folder counts as this entry only when
+    /// its TOC title contains this text, ignoring case. Without it, the folder
+    /// name alone would claim another build and its update would overwrite it.
+    #[serde(default)]
+    pub folder_title: Option<String>,
+}
+
+impl CatalogEntry {
+    /// May an installed folder called one of `folders`, with this TOC title,
+    /// be taken for this entry?
+    pub fn claims_title(&self, title: &str) -> bool {
+        match self.folder_title.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
+            Some(t) => title.to_lowercase().contains(&t.to_lowercase()),
+            None => true,
+        }
+    }
 }
 
 /// A hand-picked set of addons shown as "Starter picks" in Browse.
