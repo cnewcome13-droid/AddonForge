@@ -24,11 +24,8 @@ use tauri::State;
 use tokio::sync::{Mutex, Semaphore};
 use wow::{AddonFolder, WowInstall};
 
-pub const USER_AGENT: &str = concat!(
-    "AddonForge/",
-    env!("CARGO_PKG_VERSION"),
-    " (+https://github.com/Topher121/AddonForge)"
-);
+pub const USER_AGENT: &str =
+    concat!("AddonForge/", env!("CARGO_PKG_VERSION"), " (+https://github.com/Topher121/AddonForge)");
 pub const REPO_URL: &str = "https://github.com/Topher121/AddonForge";
 pub const SUPPORT_EMAIL: &str = "PocketForgeStudios@proton.me";
 
@@ -98,11 +95,7 @@ fn addons_dir(install: &str) -> PathBuf {
     Path::new(install).join("Interface").join("AddOns")
 }
 
-fn pick_source(
-    entry: Option<&CatalogEntry>,
-    f: &AddonFolder,
-    managed: Option<&Installed>,
-) -> Option<Source> {
+fn pick_source(entry: Option<&CatalogEntry>, f: &AddonFolder, managed: Option<&Installed>) -> Option<Source> {
     // What we installed it from wins: it's what the user chose. Wago is the
     // exception since build 25: its updater keys went Patreon-only, so a
     // package once installed from Wago falls through to any other source.
@@ -182,16 +175,16 @@ fn build_packages(st: &AppState, cat: &Catalog, folders: &[AddonFolder]) -> Vec<
             managed_folder.insert(f.to_ascii_lowercase(), key.as_str());
         }
     }
-    let on_disk: HashMap<String, &AddonFolder> =
-        folders.iter().map(|f| (f.folder.to_ascii_lowercase(), f)).collect();
+    let on_disk: HashMap<String, &AddonFolder> = folders.iter().map(|f| (f.folder.to_ascii_lowercase(), f)).collect();
     // Issue #8: CurseForge publishes QuestieDB as its own project, ahead of the
     // GitHub bundle. A QuestieDB that came from CurseForge (and that we did not
     // install) is checked as itself, and Questie then updates from CurseForge
     // too, because the GitHub bundle would overwrite the separate QuestieDB.
     let questie_db_split = !managed_folder.contains_key("questiedb")
-        && on_disk.get("questiedb").and_then(|f| f.curse).is_some_and(|id| {
-            Some(id) != cat.addons.iter().find(|e| e.id == "questie").and_then(|e| e.curse)
-        });
+        && on_disk
+            .get("questiedb")
+            .and_then(|f| f.curse)
+            .is_some_and(|id| Some(id) != cat.addons.iter().find(|e| e.id == "questie").and_then(|e| e.curse));
 
     // First pass: direct keys (managed / catalogue / ids / standalone).
     let direct_key = |f: &AddonFolder| -> (String, Option<&CatalogEntry>) {
@@ -204,19 +197,18 @@ fn build_packages(st: &AppState, cat: &Catalog, folders: &[AddonFolder]) -> Vec<
             .copied()
             // QuestieDB can be installed separately. Group only when Questie is present
             // and no other package owns the database folder.
-            .filter(|e| e.id != "questie" || !questie_db || (
-                !questie_db_split
-                    && on_disk.contains_key("questie")
-                    && managed_owner.unwrap_or(questie_owner) == questie_owner
-            ))
+            .filter(|e| {
+                e.id != "questie"
+                    || !questie_db
+                    || (!questie_db_split
+                        && on_disk.contains_key("questie")
+                        && managed_owner.unwrap_or(questie_owner) == questie_owner)
+            })
             .or_else(|| f.wago.as_deref().and_then(|w| by_wago.get(w).copied()))
             .or_else(|| f.curse.and_then(|c| by_curse.get(&c).copied()))
             .or_else(|| f.wowi.and_then(|i| by_wowi.get(&i).copied()));
         if let Some(k) = managed_owner {
-            let entry = k
-                .strip_prefix("cat:")
-                .and_then(|id| cat.addons.iter().find(|e| e.id == id))
-                .or(cat_entry);
+            let entry = k.strip_prefix("cat:").and_then(|id| cat.addons.iter().find(|e| e.id == id)).or(cat_entry);
             return (k.to_string(), entry);
         }
         let key = if questie_db && cat_entry.is_some_and(|e| e.id == "questie") {
@@ -270,14 +262,11 @@ fn build_packages(st: &AppState, cat: &Catalog, folders: &[AddonFolder]) -> Vec<
         keyed.push((k, e, f));
     }
     let has_package_owner = |key: &str, folder: &AddonFolder| {
-        !key.starts_with("folder:")
-            || managed_folder.contains_key(&folder.folder.to_ascii_lowercase())
+        !key.starts_with("folder:") || managed_folder.contains_key(&folder.folder.to_ascii_lowercase())
     };
     // Resolve existing module ownership before adopting required dependencies.
-    let key_of: HashMap<String, (String, Option<&CatalogEntry>)> = keyed
-        .iter()
-        .map(|(k, e, f)| (f.folder.to_ascii_lowercase(), (k.clone(), *e)))
-        .collect();
+    let key_of: HashMap<String, (String, Option<&CatalogEntry>)> =
+        keyed.iter().map(|(k, e, f)| (f.folder.to_ascii_lowercase(), (k.clone(), *e))).collect();
     for item in keyed.iter_mut() {
         if has_package_owner(&item.0, item.2) {
             continue;
@@ -298,21 +287,25 @@ fn build_packages(st: &AppState, cat: &Catalog, folders: &[AddonFolder]) -> Vec<
     }
 
     // Adopt unowned dependency groups only after their module membership is known.
-    let required_roots: Vec<_> = keyed.iter().filter_map(|(key, entry, f)| {
-        let e = entry.filter(|e| e.group_required_dependencies)?;
-        let primary = e.folders.first()?;
-        primary.eq_ignore_ascii_case(&f.folder).then(|| (key.clone(), e, *f))
-    }).collect();
+    let required_roots: Vec<_> = keyed
+        .iter()
+        .filter_map(|(key, entry, f)| {
+            let e = entry.filter(|e| e.group_required_dependencies)?;
+            let primary = e.folders.first()?;
+            primary.eq_ignore_ascii_case(&f.folder).then(|| (key.clone(), e, *f))
+        })
+        .collect();
     let mut adopted = HashMap::new();
     for (key, _, f) in &keyed {
-        if has_package_owner(key, f) || key != &format!("folder:{}", f.folder)
+        if has_package_owner(key, f)
+            || key != &format!("folder:{}", f.folder)
             || f.folder.to_ascii_lowercase().starts_with("blizzard_")
         {
             continue;
         }
-        let mut roots = required_roots.iter().filter(|(_, _, root)| {
-            root.dependencies.iter().any(|name| name.eq_ignore_ascii_case(&f.folder))
-        });
+        let mut roots = required_roots
+            .iter()
+            .filter(|(_, _, root)| root.dependencies.iter().any(|name| name.eq_ignore_ascii_case(&f.folder)));
         let Some((owner, entry, _)) = roots.next() else { continue };
         if roots.next().is_none() {
             adopted.insert(key.clone(), (owner.clone(), *entry));
@@ -354,32 +347,36 @@ fn build_packages(st: &AppState, cat: &Catalog, folders: &[AddonFolder]) -> Vec<
             .filter(|e| e.group_required_dependencies)
             .and_then(|e| e.folders.first())
             .and_then(|name| fs.iter().copied().find(|f| f.folder.eq_ignore_ascii_case(name)))
-            .or_else(|| fs.iter()
-                .min_by_key(|f| (!is_root(f), f.folder.len(), f.folder.clone()))
-                .copied())
+            .or_else(|| fs.iter().min_by_key(|f| (!is_root(f), f.folder.len(), f.folder.clone())).copied())
             .unwrap();
         let managed = st.installed.get(&key);
-        let name = entry
-            .map(|e| e.name.clone())
-            .unwrap_or_else(|| primary.title.clone());
-        let installed_version = managed.map(|m| m.version.clone()).filter(|v| !v.is_empty())
+        let name = entry.map(|e| e.name.clone()).unwrap_or_else(|| primary.title.clone());
+        let installed_version = managed
+            .map(|m| m.version.clone())
+            .filter(|v| !v.is_empty())
             .or_else(|| entry.filter(|e| e.group_required_dependencies).and_then(|_| primary.version.clone()))
             .or_else(|| fs.iter().find_map(|f| f.version.clone()))
             .filter(|v| !v.is_empty() && !v.starts_with('@'));
-        let source = pick_source(entry, primary, managed)
-            .or_else(|| fs.iter().find_map(|f| pick_source(None, f, None)));
+        let source =
+            pick_source(entry, primary, managed).or_else(|| fs.iter().find_map(|f| pick_source(None, f, None)));
         let source = match entry {
-            Some(e) if questie_db_split && e.id == "questie" && managed.is_none()
-                && !e.curse_locked && sources::curseforge::available() =>
-                e.curse.map(Source::Curse).or(source),
+            Some(e)
+                if questie_db_split
+                    && e.id == "questie"
+                    && managed.is_none()
+                    && !e.curse_locked
+                    && sources::curseforge::available() =>
+            {
+                e.curse.map(Source::Curse).or(source)
+            }
             _ => source,
         };
         let installed_bundle_version = if managed.is_none()
             && primary.folder.eq_ignore_ascii_case("Questie")
             && matches!(&source, Some(Source::Github(repo)) if repo.eq_ignore_ascii_case("Questie/Questie"))
         {
-            let database_version = fs.iter().find(|f| f.folder.eq_ignore_ascii_case("QuestieDB"))
-                .and_then(|f| f.version.as_deref());
+            let database_version =
+                fs.iter().find(|f| f.folder.eq_ignore_ascii_case("QuestieDB")).and_then(|f| f.version.as_deref());
             primary.version.as_deref().zip(database_version).map(|(questie, database)| {
                 format!("Questie-v{}+v{}", normalize_version(questie), normalize_version(database))
             })
@@ -413,7 +410,8 @@ fn build_packages(st: &AppState, cat: &Catalog, folders: &[AddonFolder]) -> Vec<
         let (status, mut note) = match &source {
             Some(Source::Wago(_)) => (
                 "no-source".to_string(),
-                "Wago isn't a source any more (its updater keys are Patreon-only): reinstall from GitHub or CurseForge".to_string(),
+                "Wago isn't a source any more (its updater keys are Patreon-only): reinstall from GitHub or CurseForge"
+                    .to_string(),
             ),
             Some(_) => ("unknown".to_string(), String::new()),
             None if curse_id.is_some() => (
@@ -455,9 +453,7 @@ fn build_packages(st: &AppState, cat: &Catalog, folders: &[AddonFolder]) -> Vec<
             supports_forever,
             managed: managed.is_some(),
             missing_deps: missing,
-            icon_texture: std::iter::once(primary)
-                .chain(fs.iter().copied())
-                .find_map(|f| f.icon_texture.clone()),
+            icon_texture: std::iter::once(primary).chain(fs.iter().copied()).find_map(|f| f.icon_texture.clone()),
             remote_version: None,
             remote_forever: None,
             remote_prerelease: false,
@@ -484,14 +480,22 @@ async fn stats_cached(app: &App) -> Stats {
     let mut guard = app.stats.lock().await;
     if guard.is_none() {
         let s = catalog::load_stats(&app.client).await;
-        logi!("stats loaded: {} entries ({})", s.entries.len(), if s.updated.is_empty() { "none" } else { s.updated.as_str() });
+        logi!(
+            "stats loaded: {} entries ({})",
+            s.entries.len(),
+            if s.updated.is_empty() { "none" } else { s.updated.as_str() }
+        );
         *guard = Some(s);
     }
     guard.as_ref().unwrap().clone()
 }
 
 /// Icon for one thing, via the run cache: `local:<install>|<texture>` or `url:<https>`.
-async fn icon_cached(app: &App, cache_key: String, produce: impl std::future::Future<Output = Option<String>>) -> Option<String> {
+async fn icon_cached(
+    app: &App,
+    cache_key: String,
+    produce: impl std::future::Future<Output = Option<String>>,
+) -> Option<String> {
     if let Some(v) = app.icon_cache.lock().await.get(&cache_key) {
         return v.clone();
     }
@@ -501,10 +505,7 @@ async fn icon_cached(app: &App, cache_key: String, produce: impl std::future::Fu
 }
 
 fn entry_hint(cat: &Catalog, pkg: &Package) -> (Option<String>, Option<bool>) {
-    let entry = pkg
-        .catalog_id
-        .as_ref()
-        .and_then(|id| cat.addons.iter().find(|e| &e.id == id));
+    let entry = pkg.catalog_id.as_ref().and_then(|id| cat.addons.iter().find(|e| &e.id == id));
     (entry.and_then(|e| e.asset_hint.clone()), entry.and_then(|e| e.forever))
 }
 
@@ -519,7 +520,8 @@ fn entry_offers(e: &CatalogEntry, src: &Source) -> bool {
 }
 
 fn entry_for_source<'a>(cat: &'a Catalog, key: &str, src: &Source) -> Option<&'a CatalogEntry> {
-    key.strip_prefix("cat:").and_then(|id| cat.addons.iter().find(|e| e.id == id))
+    key.strip_prefix("cat:")
+        .and_then(|id| cat.addons.iter().find(|e| e.id == id))
         .or_else(|| cat.addons.iter().find(|e| entry_offers(e, src)))
 }
 
@@ -536,19 +538,22 @@ fn key_for_source(cat: &Catalog, st: &AppState, src: &Source, requested: Option<
             return key.to_string();
         }
     }
-    let canonical = entry.map(|e| format!("cat:{}", e.id))
-        .unwrap_or_else(|| format!("{}:{}", src.kind(), src.id()));
+    let canonical = entry.map(|e| format!("cat:{}", e.id)).unwrap_or_else(|| format!("{}:{}", src.kind(), src.id()));
     if st.installed.contains_key(&canonical) {
         return canonical;
     }
     // Reuse an existing installation of this source.
-    st.installed.iter().filter(|(_, rec)| {
-        match (Source::from_parts(&rec.source, &rec.source_id), src) {
+    st.installed
+        .iter()
+        .filter(|(_, rec)| match (Source::from_parts(&rec.source, &rec.source_id), src) {
             (Some(Source::Github(a)), Source::Github(b)) => a.eq_ignore_ascii_case(b),
             (Some(a), b) => &a == b,
             _ => false,
-        }
-    }).map(|(key, _)| key).min().cloned().unwrap_or(canonical)
+        })
+        .map(|(key, _)| key)
+        .min()
+        .cloned()
+        .unwrap_or(canonical)
 }
 
 fn apply_remote(pkg: &mut Package, mut remote: Remote, vouched: Option<bool>) {
@@ -561,7 +566,9 @@ fn apply_remote(pkg: &mut Package, mut remote: Remote, vouched: Option<bool>) {
         pkg.installed_bundle_version.as_deref(),
         pkg.installed_curse_file.as_deref(),
     ]
-    .into_iter().flatten().any(|v| normalize_version(v) == available);
+    .into_iter()
+    .flatten()
+    .any(|v| normalize_version(v) == available);
     pkg.update_available = !same;
     pkg.status = if same { "ok".into() } else { "update".into() };
     pkg.note = match remote.forever {
@@ -613,11 +620,7 @@ async fn resolve_into(app: &App, pkg: &mut Package, cat: &Catalog) {
         return;
     }
     let (hint, vouched) = entry_hint(cat, pkg);
-    let opts = ResolveOpts {
-        asset_hint: hint.as_deref(),
-        wago_key: None,
-        prerelease: st.allow_prerelease,
-    };
+    let opts = ResolveOpts { asset_hint: hint.as_deref(), wago_key: None, prerelease: st.allow_prerelease };
     match sources::resolve(&app.client, &src, opts).await {
         Ok(r) => apply_remote(pkg, r, vouched),
         Err(e) => {
@@ -626,10 +629,7 @@ async fn resolve_into(app: &App, pkg: &mut Package, cat: &Catalog) {
                 // Not an error: the author only publishes through CurseForge's own app.
                 pkg.status = "curse-only".into();
                 // One line only: the catalogue's wording wins when it has one.
-                pkg.note = pkg
-                    .notice
-                    .take()
-                    .unwrap_or_else(|| format!("CurseForge{rest}; the link still works"));
+                pkg.note = pkg.notice.take().unwrap_or_else(|| format!("CurseForge{rest}; the link still works"));
                 return;
             }
             loge!("check {}: {e}", pkg.key);
@@ -664,10 +664,12 @@ fn later_version(installed: &str, remote: &str) -> bool {
         (Some(have), Some(there)) => {
             let len = have.len().max(there.len());
             let at = |v: &[u64], i: usize| v.get(i).copied().unwrap_or(0);
-            (0..len).find_map(|i| match at(&there, i).cmp(&at(&have, i)) {
-                std::cmp::Ordering::Equal => None,
-                other => Some(other == std::cmp::Ordering::Greater),
-            }).unwrap_or(false)
+            (0..len)
+                .find_map(|i| match at(&there, i).cmp(&at(&have, i)) {
+                    std::cmp::Ordering::Equal => None,
+                    other => Some(other == std::cmp::Ordering::Greater),
+                })
+                .unwrap_or(false)
         }
         _ => false,
     }
@@ -678,15 +680,12 @@ fn later_version(installed: &str, remote: &str) -> bool {
 /// request, nothing written to disk, and never a download link.
 fn curse_listing_into(pkg: &mut Package, prerelease: bool) {
     let Some(id) = pkg.curse_id else { return };
-    let Some(listing) = sources::curseforge::cached_info(id)
-        .and_then(|m| sources::curseforge::latest_listing(&m, prerelease))
+    let Some(listing) =
+        sources::curseforge::cached_info(id).and_then(|m| sources::curseforge::latest_listing(&m, prerelease))
     else {
         return;
     };
-    let installed = pkg
-        .installed_version
-        .clone()
-        .or_else(|| pkg.installed_bundle_version.clone());
+    let installed = pkg.installed_version.clone().or_else(|| pkg.installed_bundle_version.clone());
     pkg.remote_version = Some(listing.version.clone());
     pkg.remote_prerelease = listing.prerelease;
     let same = installed
@@ -948,7 +947,11 @@ async fn set_install_path(app: State<'_, Shared>, path: String) -> Result<WowIns
 }
 
 #[tauri::command]
-async fn set_prefs(app: State<'_, Shared>, allow_prerelease: Option<bool>, auto_update: Option<bool>) -> Result<(), String> {
+async fn set_prefs(
+    app: State<'_, Shared>,
+    allow_prerelease: Option<bool>,
+    auto_update: Option<bool>,
+) -> Result<(), String> {
     change_settings(&app, |st| {
         if let Some(v) = allow_prerelease {
             st.allow_prerelease = v;
@@ -988,24 +991,22 @@ async fn set_ignore(app: State<'_, Shared>, key: String, ignored: bool) -> Resul
 
 async fn current_install(app: &App) -> Result<String, String> {
     let st = app.state.lock().await;
-    st.install_path
-        .clone()
-        .ok_or_else(|| "No WoW install selected yet".to_string())
+    st.install_path.clone().ok_or_else(|| "No WoW install selected yet".to_string())
 }
 
 async fn scan_packages(app: &App) -> Result<Vec<Package>, String> {
     let install = current_install(app).await?;
     let cat = catalog_cached(app).await;
-    let folders = tokio::task::spawn_blocking(move || wow::scan_addons(Path::new(&install)))
-        .await
-        .map_err(err)?;
+    let folders = tokio::task::spawn_blocking(move || wow::scan_addons(Path::new(&install))).await.map_err(err)?;
     let mut folders = folders;
     apply_fingerprint_matches(&mut folders);
     let st = app.state.lock().await.clone();
     let mut pkgs = build_packages(&st, &cat, &folders);
     for p in &mut pkgs {
         if let Some(Source::Curse(id)) = p.source {
-            p.installed_curse_file = p.folders.iter()
+            p.installed_curse_file = p
+                .folders
+                .iter()
                 .filter_map(|f| sources::curseforge::folder_match(f))
                 .find(|m| m.mod_id == id)
                 .map(|m| m.file_name);
@@ -1074,29 +1075,45 @@ async fn preview_zip(app: State<'_, Shared>, path: String) -> Result<serde_json:
     let install = current_install(&app).await?;
     let addons = addons_dir(&install);
     let plan = tokio::task::spawn_blocking(move || install::local_zip(Path::new(&path), &addons, None))
-        .await.map_err(err)?.map_err(err)?;
+        .await
+        .map_err(err)?
+        .map_err(err)?;
     Ok(serde_json::json!({ "plan": plan, "install": install }))
 }
 
 #[tauri::command]
-async fn install_zip(app: State<'_, Shared>, path: String, install: String, plan: install::ZipPlan) -> Result<(), String> {
-    if current_install(&app).await? != install { return Err("The selected game changed. Preview the ZIP again.".into()); }
+async fn install_zip(
+    app: State<'_, Shared>,
+    path: String,
+    install: String,
+    plan: install::ZipPlan,
+) -> Result<(), String> {
+    if current_install(&app).await? != install {
+        return Err("The selected game changed. Preview the ZIP again.".into());
+    }
     let addons = addons_dir(&install);
     let done = tokio::task::spawn_blocking(move || install::local_zip(Path::new(&path), &addons, Some(&plan)))
-        .await.map_err(err)?.map_err(err)?;
+        .await
+        .map_err(err)?
+        .map_err(err)?;
     // Forget stale release versions for replaced folders; TOCs supply the new
     // version while source/ownership records continue to support future updates.
     let folders = wow::scan_addons(Path::new(&install));
     change_settings(&app, move |st| {
         for rec in st.installed.values_mut() {
             if rec.folders.iter().any(|f| done.folders.iter().any(|(name, _)| name.eq_ignore_ascii_case(f))) {
-                rec.version = folders.iter().find(|f|
-                    rec.folders.iter().any(|name| name.eq_ignore_ascii_case(&f.folder))
-                    && done.folders.iter().any(|(name, _)| name.eq_ignore_ascii_case(&f.folder)))
-                    .and_then(|f| f.version.clone()).unwrap_or_default();
+                rec.version = folders
+                    .iter()
+                    .find(|f| {
+                        rec.folders.iter().any(|name| name.eq_ignore_ascii_case(&f.folder))
+                            && done.folders.iter().any(|(name, _)| name.eq_ignore_ascii_case(&f.folder))
+                    })
+                    .and_then(|f| f.version.clone())
+                    .unwrap_or_default();
             }
         }
-    }).await?;
+    })
+    .await?;
     Ok(())
 }
 
@@ -1128,11 +1145,7 @@ async fn install_from(
     let st = app.state.lock().await.clone();
     let cat = catalog_cached(app).await;
     let entry = entry_for_source(&cat, key, src);
-    let opts = ResolveOpts {
-        asset_hint,
-        wago_key: None,
-        prerelease: st.allow_prerelease,
-    };
+    let opts = ResolveOpts { asset_hint, wago_key: None, prerelease: st.allow_prerelease };
     let remote = sources::resolve(&app.client, src, opts).await.map_err(err)?;
     let vouched = entry.and_then(|e| e.forever);
     // A source archive says nothing about flavours (forever = None); then the
@@ -1143,31 +1156,26 @@ async fn install_from(
     }
     // CurseForge's download links stay out of the log: nothing from its API but the
     // installed version is kept on disk.
-    let shown_url = if matches!(src, Source::Curse(_)) { "(CurseForge download)" } else { remote.download_url.as_str() };
+    let shown_url =
+        if matches!(src, Source::Curse(_)) { "(CurseForge download)" } else { remote.download_url.as_str() };
     logi!("install {key} from {} {} -> {shown_url}", src.label(), remote.version);
     // Staged outside the addons folder: the install lock and recovery never touch it.
     let tmp = state::AppState::dir().join("downloads");
-    let zip = install::download(&app.client, &remote.download_url, &tmp, &remote.filename)
-        .await
-        .map_err(|e| {
-            loge!("download {key}: {e}");
-            e.to_string()
-        })?;
+    let zip = install::download(&app.client, &remote.download_url, &tmp, &remote.filename).await.map_err(|e| {
+        loge!("download {key}: {e}");
+        e.to_string()
+    })?;
     // From here to the saved state, the addons lock is held and the owners are read
     // from disk, so another copy of the app cannot change them in between.
     let lock = {
         let addons = addons.clone();
-        tokio::task::spawn_blocking(move || install::lock_addons(&addons))
-            .await
-            .map_err(err)?
-            .map_err(err)?
+        tokio::task::spawn_blocking(move || install::lock_addons(&addons)).await.map_err(err)?.map_err(err)?
     };
     let fresh = state::AppState::load();
     let protected = if entry.map(|e| e.group_required_dependencies).unwrap_or(false) {
         let scan_path = install.clone();
-        let folders = tokio::task::spawn_blocking(move || wow::scan_addons(Path::new(&scan_path)))
-            .await
-            .map_err(err)?;
+        let folders =
+            tokio::task::spawn_blocking(move || wow::scan_addons(Path::new(&scan_path))).await.map_err(err)?;
         let packages = build_packages(&fresh, &cat, &folders);
         protected_package_folders(&fresh, &packages, key)
     } else {
@@ -1213,10 +1221,7 @@ async fn update_package(
     allow_non_forever: Option<bool>,
 ) -> Result<Package, String> {
     let pkgs = scan_packages(&app).await?;
-    let pkg = pkgs
-        .into_iter()
-        .find(|p| p.key == key)
-        .ok_or_else(|| "Addon not found on disk any more".to_string())?;
+    let pkg = pkgs.into_iter().find(|p| p.key == key).ok_or_else(|| "Addon not found on disk any more".to_string())?;
     let src = pkg.source.clone().ok_or_else(|| "This addon has no update source".to_string())?;
     let cat = catalog_cached(&app).await;
     let (hint, _) = entry_hint(&cat, &pkg);
@@ -1341,7 +1346,8 @@ async fn package_icons(app: State<'_, Shared>, keys: Vec<String>) -> Result<Hash
             if let Some(Source::Github(repo)) = &p.source {
                 if let Some(url) = icons::github_avatar_url(repo) {
                     let (c, u) = (app.client.clone(), url.clone());
-                    icon = icon_cached(&app, format!("url:{url}"), async move { icons::remote_icon(&c, &u).await }).await;
+                    icon =
+                        icon_cached(&app, format!("url:{url}"), async move { icons::remote_icon(&c, &u).await }).await;
                 }
             }
         }
@@ -1358,13 +1364,11 @@ async fn catalog_icons(app: State<'_, Shared>, ids: Vec<String>) -> Result<HashM
     let cat = catalog_cached(&app).await;
     let mut out = HashMap::new();
     for e in cat.addons.iter().filter(|e| ids.contains(&e.id)) {
-        let url = e
-            .icon
-            .clone()
-            .or_else(|| e.github.as_deref().and_then(icons::github_avatar_url));
+        let url = e.icon.clone().or_else(|| e.github.as_deref().and_then(icons::github_avatar_url));
         let Some(url) = url else { continue };
         let (c, u) = (app.client.clone(), url.clone());
-        if let Some(i) = icon_cached(&app, format!("url:{url}"), async move { icons::remote_icon(&c, &u).await }).await {
+        if let Some(i) = icon_cached(&app, format!("url:{url}"), async move { icons::remote_icon(&c, &u).await }).await
+        {
             out.insert(e.id.clone(), i);
         }
     }
@@ -1453,7 +1457,11 @@ async fn curse_search(
                 authors: m.authors.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", "),
                 category: m.categories.first().map(|c| c.name.clone()).unwrap_or_default(),
                 downloads: m.download_count,
-                url: if m.links.website_url.is_empty() { sources::curseforge::project_url(m.id) } else { m.links.website_url.clone() },
+                url: if m.links.website_url.is_empty() {
+                    sources::curseforge::project_url(m.id)
+                } else {
+                    m.links.website_url.clone()
+                },
                 installable,
                 catalog_id: entry.map(|e| e.id.clone()),
                 installed,
@@ -1466,11 +1474,7 @@ async fn curse_search(
 /// Install a CurseForge project by id (from search). Catalogue entries that
 /// carry the same id keep their catalogue identity.
 #[tauri::command]
-async fn install_curse(
-    app: State<'_, Shared>,
-    id: u64,
-    allow_non_forever: Option<bool>,
-) -> Result<Package, String> {
+async fn install_curse(app: State<'_, Shared>, id: u64, allow_non_forever: Option<bool>) -> Result<Package, String> {
     if !sources::curseforge::available() {
         return Err("CurseForge isn't available in this build".into());
     }
@@ -1512,12 +1516,7 @@ async fn install_catalog(
     source: Option<String>,
 ) -> Result<Package, String> {
     let cat = catalog_cached(&app).await;
-    let e = cat
-        .addons
-        .iter()
-        .find(|e| e.id == id)
-        .cloned()
-        .ok_or_else(|| "Not in the catalogue".to_string())?;
+    let e = cat.addons.iter().find(|e| e.id == id).cloned().ok_or_else(|| "Not in the catalogue".to_string())?;
     let st = app.state.lock().await.clone();
     let src = match source.as_deref().filter(|s| !s.is_empty()) {
         Some(kind) => chosen_source(&e, kind)?,
@@ -1563,38 +1562,23 @@ async fn install_github(
 }
 
 #[tauri::command]
-async fn remove_package(
-    app: State<'_, Shared>,
-    key: String,
-    recycle: Option<bool>,
-) -> Result<Vec<String>, String> {
+async fn remove_package(app: State<'_, Shared>, key: String, recycle: Option<bool>) -> Result<Vec<String>, String> {
     let install = current_install(&app).await?;
     let pkgs = scan_packages(&app).await?;
-    let pkg = pkgs
-        .iter()
-        .find(|p| p.key == key)
-        .cloned()
-        .ok_or_else(|| "Addon not found".to_string())?;
+    let pkg = pkgs.iter().find(|p| p.key == key).cloned().ok_or_else(|| "Addon not found".to_string())?;
     let addons = addons_dir(&install);
     // Read the owners from disk under the same lock as installs, so a removal
     // cannot race an install from another copy of the app.
     let lock = {
         let a = addons.clone();
-        tokio::task::spawn_blocking(move || install::lock_addons(&a))
-            .await
-            .map_err(err)?
-            .map_err(err)?
+        tokio::task::spawn_blocking(move || install::lock_addons(&a)).await.map_err(err)?.map_err(err)?
     };
     // Check ownership again under the lock: only folders the saved record still
     // assigns to this package are removed.
     let saved = state::AppState::load();
     let owned = saved.installed.get(&key).map(|i| i.folders.clone()).unwrap_or_default();
-    let to_remove: Vec<String> = pkg
-        .folders
-        .iter()
-        .filter(|f| owned.iter().any(|o| o.eq_ignore_ascii_case(f)))
-        .cloned()
-        .collect();
+    let to_remove: Vec<String> =
+        pkg.folders.iter().filter(|f| owned.iter().any(|o| o.eq_ignore_ascii_case(f))).cloned().collect();
     if to_remove.is_empty() {
         // Nothing of this addon was put there by us, so it is not ours to
         // delete outright: it goes to the Recycle Bin, and only when the
@@ -1603,14 +1587,10 @@ async fn remove_package(
             return Err("That addon is no longer recorded as installed by this copy, so nothing was removed".into());
         }
         let protected = protected_package_folders(&saved, &pkgs, &key);
-        if let Some((folder, owner)) = pkg
-            .folders
-            .iter()
-            .find_map(|f| protected.get(&f.to_ascii_lowercase()).map(|o| (f.clone(), o.clone())))
+        if let Some((folder, owner)) =
+            pkg.folders.iter().find_map(|f| protected.get(&f.to_ascii_lowercase()).map(|o| (f.clone(), o.clone())))
         {
-            return Err(format!(
-                "The {folder} folder belongs to another addon ({owner}), so nothing was removed"
-            ));
+            return Err(format!("The {folder} folder belongs to another addon ({owner}), so nothing was removed"));
         }
         let folders = pkg.folders.clone();
         let gone = tokio::task::spawn_blocking(move || install::recycle_folders_locked(&addons, &folders))
@@ -1734,8 +1714,7 @@ async fn import_list(app: State<'_, Shared>, path: String) -> Result<Vec<ImportR
         .addons
         .into_iter()
         .map(|it| {
-            let key = it.source.as_ref().map(|src| key_for_source(&cat, &st, src, Some(&it.key)))
-                .unwrap_or(it.key);
+            let key = it.source.as_ref().map(|src| key_for_source(&cat, &st, src, Some(&it.key))).unwrap_or(it.key);
             let installed = have.contains(&key);
             let (installable, why) = match it.source.clone().map(sources::checked_source) {
                 None => (false, "no source (probably CurseForge-only or a personal addon)".into()),
@@ -1831,7 +1810,14 @@ fn whats_new_text(l: &selfupdate::Latest, last_seen: u32, current: u32) -> Strin
     }
     entries
         .iter()
-        .map(|h| format!("Build {}{}\n{}", h.build, if h.version.is_empty() { String::new() } else { format!(" (v{})", h.version) }, h.notes.trim()))
+        .map(|h| {
+            format!(
+                "Build {}{}\n{}",
+                h.build,
+                if h.version.is_empty() { String::new() } else { format!(" (v{})", h.version) },
+                h.notes.trim()
+            )
+        })
         .collect::<Vec<_>>()
         .join("\n\n")
 }
@@ -2282,15 +2268,30 @@ mod tests {
     fn a_curseforge_questiedb_is_its_own_package_and_questie_follows_it() {
         let cat = Catalog {
             addons: vec![CatalogEntry {
-                id: "questie".into(), name: "Questie".into(), github: Some("Questie/Questie".into()),
-                curse: Some(334372), folders: vec!["Questie".into(), "QuestieDB".into()],
-                group_required_dependencies: true, ..Default::default()
+                id: "questie".into(),
+                name: "Questie".into(),
+                github: Some("Questie/Questie".into()),
+                curse: Some(334372),
+                folders: vec!["Questie".into(), "QuestieDB".into()],
+                group_required_dependencies: true,
+                ..Default::default()
             }],
             ..Default::default()
         };
-        let questie = AddonFolder { folder: "Questie".into(), title: "Questie".into(), version: Some("12.7.0".into()),
-            dependencies: vec!["QuestieDB".into()], ..Default::default() };
-        let db = |curse| AddonFolder { folder: "QuestieDB".into(), title: "QuestieDB".into(), version: Some("1.0.14".into()), curse, ..Default::default() };
+        let questie = AddonFolder {
+            folder: "Questie".into(),
+            title: "Questie".into(),
+            version: Some("12.7.0".into()),
+            dependencies: vec!["QuestieDB".into()],
+            ..Default::default()
+        };
+        let db = |curse| AddonFolder {
+            folder: "QuestieDB".into(),
+            title: "QuestieDB".into(),
+            version: Some("1.0.14".into()),
+            curse,
+            ..Default::default()
+        };
         // GitHub bundle (no CurseForge match for the database): one package, as before.
         let pkgs = build_packages(&AppState::default(), &cat, &[questie.clone(), db(None)]);
         assert_eq!(pkgs.len(), 1);
@@ -2308,10 +2309,16 @@ mod tests {
         }
         // Installed by us as the bundle: stays one package whatever the id says.
         let mut st = AppState::default();
-        st.installed.insert("cat:questie".into(), Installed {
-            source: "github".into(), source_id: "Questie/Questie".into(), version: "x".into(),
-            folders: vec!["Questie".into(), "QuestieDB".into()], ..Default::default()
-        });
+        st.installed.insert(
+            "cat:questie".into(),
+            Installed {
+                source: "github".into(),
+                source_id: "Questie/Questie".into(),
+                version: "x".into(),
+                folders: vec!["Questie".into(), "QuestieDB".into()],
+                ..Default::default()
+            },
+        );
         assert_eq!(build_packages(&st, &cat, &[questie, db(Some(555))]).len(), 1);
     }
 
@@ -2319,10 +2326,25 @@ mod tests {
     fn fingerprint_match_gives_an_unknown_folder_its_curseforge_source() {
         // Issue #8: a CurseForge-app install with no TOC ids and no catalogue entry.
         let mut folders = vec![
-            AddonFolder { folder: "NodeSight".into(), title: "Node Sight".into(), version: Some("2.0.4".into()), ..Default::default() },
-            AddonFolder { folder: "NodeSight_Data".into(), title: "Node Sight Data".into(), dependencies: vec!["NodeSight".into()], ..Default::default() },
+            AddonFolder {
+                folder: "NodeSight".into(),
+                title: "Node Sight".into(),
+                version: Some("2.0.4".into()),
+                ..Default::default()
+            },
+            AddonFolder {
+                folder: "NodeSight_Data".into(),
+                title: "Node Sight Data".into(),
+                dependencies: vec!["NodeSight".into()],
+                ..Default::default()
+            },
             // Wago-only TOC (Wago is no longer a source): CurseForge takes over.
-            AddonFolder { folder: "AHledger".into(), title: "AHledger".into(), wago: Some("abc".into()), ..Default::default() },
+            AddonFolder {
+                folder: "AHledger".into(),
+                title: "AHledger".into(),
+                wago: Some("abc".into()),
+                ..Default::default()
+            },
             // A folder with its own id keeps it.
             AddonFolder { folder: "Tagged".into(), title: "Tagged".into(), curse: Some(7), ..Default::default() },
             AddonFolder { folder: "Mine".into(), title: "Mine".into(), ..Default::default() },
@@ -2351,7 +2373,12 @@ mod tests {
     #[test]
     fn live_folder_beats_beta_folder() {
         // Forward slashes: a separator on every platform CI runs on.
-        let mk = |p: &str| WowInstall { path: p.into(), product: "x".into(), flavor: "forever".into(), label: "WoW: Forever".into() };
+        let mk = |p: &str| WowInstall {
+            path: p.into(),
+            product: "x".into(),
+            flavor: "forever".into(),
+            label: "WoW: Forever".into(),
+        };
         let both = vec![mk("wow/_classic_beta_"), mk("wow/_forever_")];
         assert_eq!(preferred_forever(&both).unwrap().path, "wow/_forever_");
         let beta_only = vec![mk("wow/_classic_beta_")];
@@ -2364,7 +2391,13 @@ mod tests {
     fn whats_new_joins_skipped_builds() {
         use selfupdate::{HistoryNote, Latest};
         let h = |b: u32, n: &str| HistoryNote { version: "0.4.0".into(), build: b, notes: n.into() };
-        let l = Latest { version: "0.4.0".into(), build: 22, notes: "twenty-two".into(), history: vec![h(22, "twenty-two"), h(21, "twenty-one"), h(20, "twenty"), h(19, "nineteen")], ..Default::default() };
+        let l = Latest {
+            version: "0.4.0".into(),
+            build: 22,
+            notes: "twenty-two".into(),
+            history: vec![h(22, "twenty-two"), h(21, "twenty-one"), h(20, "twenty"), h(19, "nineteen")],
+            ..Default::default()
+        };
         let t = whats_new_text(&l, 19, 22);
         assert!(t.starts_with("Build 20 (v0.4.0)\ntwenty"), "{t}");
         assert!(t.contains("Build 21") && t.ends_with("twenty-two"));
@@ -2436,10 +2469,13 @@ mod tests {
     }
 
     fn dependency_catalog() -> Catalog {
-        serde_json::from_str(r#"{"addons":[{
+        serde_json::from_str(
+            r#"{"addons":[{
             "id":"atlas","name":"Atlas suite","github":"author/Atlas","folders":["Atlas"],
             "group_required_dependencies":true
-        }]}"#).unwrap()
+        }]}"#,
+        )
+        .unwrap()
     }
 
     fn dependency_folders() -> Vec<AddonFolder> {
@@ -2455,11 +2491,12 @@ mod tests {
     fn remote(version: &str) -> Remote {
         Remote {
             version: version.into(),
-            download_url: "https://example.test/Atlas.zip".into(), filename: "Atlas.zip".into(),
-            forever: Some(true), prerelease: false,
+            download_url: "https://example.test/Atlas.zip".into(),
+            filename: "Atlas.zip".into(),
+            forever: Some(true),
+            prerelease: false,
         }
     }
-
 
     #[test]
     fn source_installs_use_catalogue_identity_when_known() {
@@ -2469,15 +2506,23 @@ mod tests {
         assert_eq!(key_for_source(&catalog, &state, &source, None), "cat:atlas");
         assert_eq!(key_for_source(&catalog, &state, &source, Some("github:author/Atlas")), "cat:atlas");
         assert_eq!(key_for_source(&catalog, &state, &Source::Github("other/Atlas".into()), None), "github:other/Atlas");
-        assert_eq!(key_for_source(&catalog, &state, &Source::Github("other/Atlas".into()), Some("custom:Atlas")), "custom:Atlas");
+        assert_eq!(
+            key_for_source(&catalog, &state, &Source::Github("other/Atlas".into()), Some("custom:Atlas")),
+            "custom:Atlas"
+        );
         assert_eq!(key_for_source(&catalog, &state, &Source::Wowi(123), None), "wowi:123");
         // A list can't install another repo under a catalogue addon's identity.
-        assert_eq!(key_for_source(&catalog, &state, &Source::Github("other/Atlas".into()), Some("cat:atlas")), "github:other/Atlas");
+        assert_eq!(
+            key_for_source(&catalog, &state, &Source::Github("other/Atlas".into()), Some("cat:atlas")),
+            "github:other/Atlas"
+        );
         assert_eq!(key_for_source(&catalog, &state, &source, Some("cat:atlas")), "cat:atlas");
 
         let recorded = Installed {
-            source: "github".into(), source_id: "Author/ATLAS".into(),
-            folders: vec!["Atlas".into()], ..Default::default()
+            source: "github".into(),
+            source_id: "Author/ATLAS".into(),
+            folders: vec!["Atlas".into()],
+            ..Default::default()
         };
         state.installed.insert("github:author/Atlas".into(), recorded.clone());
         assert_eq!(key_for_source(&catalog, &state, &source, None), "github:author/Atlas");
@@ -2507,9 +2552,12 @@ mod tests {
 
     #[test]
     fn required_dependency_grouping_is_disabled_by_default() {
-        let catalog: Catalog = serde_json::from_str(r#"{"addons":[{
+        let catalog: Catalog = serde_json::from_str(
+            r#"{"addons":[{
             "id":"atlas","name":"Atlas","folders":["Atlas"]
-        }]}"#).unwrap();
+        }]}"#,
+        )
+        .unwrap();
         assert!(!catalog.addons[0].group_required_dependencies);
         let packages = build_packages(&AppState::default(), &catalog, &dependency_folders());
         assert_eq!(packages.len(), 2);
@@ -2531,17 +2579,26 @@ mod tests {
         assert_eq!(bundle.folders, vec!["Atlas", "AtlasData"]);
         assert_eq!(bundle.missing_deps.len(), 1);
         assert_eq!(bundle.missing_deps[0].folder, "MissingData");
-        assert_eq!(packages.iter().find(|p| p.key == "folder:IndependentTool").unwrap().folders, vec!["IndependentTool"]);
+        assert_eq!(
+            packages.iter().find(|p| p.key == "folder:IndependentTool").unwrap().folders,
+            vec!["IndependentTool"]
+        );
     }
 
     #[test]
     fn managed_package_keys_preserve_catalogue_membership() {
         for owner in ["cat:atlas", "github:author/Atlas", "folder:Atlas"] {
             let mut state = AppState::default();
-            state.installed.insert(owner.into(), Installed {
-                source: "github".into(), source_id: "author/Atlas".into(),
-                folders: vec!["Atlas".into()], version: "recorded-release".into(), ..Default::default()
-            });
+            state.installed.insert(
+                owner.into(),
+                Installed {
+                    source: "github".into(),
+                    source_id: "author/Atlas".into(),
+                    folders: vec!["Atlas".into()],
+                    version: "recorded-release".into(),
+                    ..Default::default()
+                },
+            );
             let packages = build_packages(&state, &dependency_catalog(), &dependency_folders());
             assert_eq!(packages.len(), 1);
             assert_eq!(packages[0].key, owner);
@@ -2561,7 +2618,10 @@ mod tests {
         folders.reverse();
         let packages = build_packages(&AppState::default(), &dependency_catalog(), &folders);
         assert_eq!(packages.len(), 1);
-        assert_eq!(packages[0].folders, vec!["Atlas", "AtlasData", "AtlasDataLayout", "AtlasDataOptions", "AtlasOptions"]);
+        assert_eq!(
+            packages[0].folders,
+            vec!["Atlas", "AtlasData", "AtlasDataLayout", "AtlasDataOptions", "AtlasOptions"]
+        );
         assert_eq!(packages[0].installed_version.as_deref(), Some("2.4"));
     }
 
@@ -2573,16 +2633,26 @@ mod tests {
                 let mut state = AppState::default();
                 let expected_key = match owner {
                     "catalogue" => {
-                        catalog.addons.push(serde_json::from_str(r#"{
+                        catalog.addons.push(
+                            serde_json::from_str(
+                                r#"{
                             "id":"other","name":"Other addon","folders":["OtherRoot"]
-                        }"#).unwrap());
+                        }"#,
+                            )
+                            .unwrap(),
+                        );
                         "cat:other"
                     }
                     "managed" => {
-                        state.installed.insert("github:provider/Other".into(), Installed {
-                            source: "github".into(), source_id: "provider/Other".into(),
-                            folders: vec!["OtherRoot".into()], ..Default::default()
-                        });
+                        state.installed.insert(
+                            "github:provider/Other".into(),
+                            Installed {
+                                source: "github".into(),
+                                source_id: "provider/Other".into(),
+                                folders: vec!["OtherRoot".into()],
+                                ..Default::default()
+                            },
+                        );
                         "github:provider/Other"
                     }
                     _ => "folder:OtherRoot",
@@ -2640,9 +2710,14 @@ mod tests {
             let mut catalog = dependency_catalog();
             let mut folders = dependency_folders();
             let expected = if catalogued {
-                catalog.addons.push(serde_json::from_str(r#"{
+                catalog.addons.push(
+                    serde_json::from_str(
+                        r#"{
                     "id":"atlas-data","name":"Atlas Data","folders":["AtlasData"]
-                }"#).unwrap());
+                }"#,
+                    )
+                    .unwrap(),
+                );
                 "cat:atlas-data"
             } else {
                 folders[1].wago = Some("data-project".into());
@@ -2658,9 +2733,14 @@ mod tests {
     #[test]
     fn ambiguous_required_dependencies_stay_independent() {
         let mut catalog = dependency_catalog();
-        catalog.addons.push(serde_json::from_str(r#"{
+        catalog.addons.push(
+            serde_json::from_str(
+                r#"{
             "id":"survey","name":"Survey","folders":["Survey"],"group_required_dependencies":true
-        }"#).unwrap());
+        }"#,
+            )
+            .unwrap(),
+        );
         let mut folders = dependency_folders();
         folders.push(folder("Survey", &["AtlasData"], None));
         for _ in 0..2 {
@@ -2680,10 +2760,16 @@ mod tests {
             ("wago", "atlas-project", "v2.4+v7.1", "v2.4+v7.2", "github", "author/Atlas"),
         ] {
             let mut state = AppState::default();
-            state.installed.insert("cat:atlas".into(), Installed {
-                source: kind.into(), source_id: id.into(), version: installed.into(),
-                folders: vec!["Atlas".into(), "AtlasData".into()], ..Default::default()
-            });
+            state.installed.insert(
+                "cat:atlas".into(),
+                Installed {
+                    source: kind.into(),
+                    source_id: id.into(),
+                    version: installed.into(),
+                    folders: vec!["Atlas".into(), "AtlasData".into()],
+                    ..Default::default()
+                },
+            );
             let package = build_packages(&state, &dependency_catalog(), &dependency_folders()).pop().unwrap();
             assert_eq!(package.installed_version.as_deref(), Some(installed));
             assert_eq!(package.source, Source::from_parts(expect_kind, expect_id));
@@ -2722,21 +2808,31 @@ mod tests {
         assert_eq!(packages[0].key, "folder:QuestieDB");
 
         let legacy_key = "github:questie/questie";
-        state.installed.insert(legacy_key.into(), Installed {
-            source: "github".into(), source_id: "Questie/Questie".into(),
-            version: "Questie-v12.6.0+v1.0.10".into(),
-            folders: vec!["Questie".into()], ..Default::default()
-        });
+        state.installed.insert(
+            legacy_key.into(),
+            Installed {
+                source: "github".into(),
+                source_id: "Questie/Questie".into(),
+                version: "Questie-v12.6.0+v1.0.10".into(),
+                folders: vec!["Questie".into()],
+                ..Default::default()
+            },
+        );
         let packages = build_packages(&state, &catalog, &folders);
         assert_eq!(packages.len(), 1);
         assert_eq!(packages[0].key, legacy_key);
         assert!(!protected_package_folders(&state, &packages, legacy_key).contains_key("questiedb"));
 
         let db_key = "github:questie/questiedb";
-        state.installed.insert(db_key.into(), Installed {
-            source: "github".into(), source_id: "Questie/QuestieDB".into(),
-            folders: vec!["QuestieDB".into()], ..Default::default()
-        });
+        state.installed.insert(
+            db_key.into(),
+            Installed {
+                source: "github".into(),
+                source_id: "Questie/QuestieDB".into(),
+                folders: vec!["QuestieDB".into()],
+                ..Default::default()
+            },
+        );
         let packages = build_packages(&state, &catalog, &folders);
         assert_eq!(packages.len(), 2);
         assert_eq!(packages.iter().find(|p| p.key == db_key).unwrap().name, "QuestieDB");
@@ -2748,11 +2844,16 @@ mod tests {
     fn independently_managed_dependencies_keep_their_source_version_and_folders() {
         for owner in ["github:provider/AtlasData", "folder:AtlasData"] {
             let mut state = AppState::default();
-            state.installed.insert(owner.into(), Installed {
-                source: "github".into(), source_id: "provider/AtlasData".into(),
-                version: "provider-8".into(), folders: vec!["AtlasData".into()],
-                ..Default::default()
-            });
+            state.installed.insert(
+                owner.into(),
+                Installed {
+                    source: "github".into(),
+                    source_id: "provider/AtlasData".into(),
+                    version: "provider-8".into(),
+                    folders: vec!["AtlasData".into()],
+                    ..Default::default()
+                },
+            );
             let mut folders = dependency_folders();
             folders[1].group = Some("Atlas".into());
             folders[1].dependencies = vec!["Atlas".into()];
@@ -2785,17 +2886,22 @@ mod tests {
         let partial_owner = "github:provider/AtlasData";
         let stale_owner = "folder:AtlasLayout";
         let mut state = AppState::default();
-        state.installed.insert(partial_owner.into(), Installed {
-            source: "github".into(), source_id: "provider/AtlasData".into(),
-            version: "provider-7.1".into(), folders: vec!["AtlasData".into(), "OtherData".into()],
-            installed_at: 11,
-        });
-        state.installed.insert(stale_owner.into(), Installed {
-            folders: vec!["aTlAsLaYoUt".into()], ..Default::default()
-        });
-        state.installed.insert("folder:Absent".into(), Installed {
-            folders: vec!["Absent".into()], ..Default::default()
-        });
+        state.installed.insert(
+            partial_owner.into(),
+            Installed {
+                source: "github".into(),
+                source_id: "provider/AtlasData".into(),
+                version: "provider-7.1".into(),
+                folders: vec!["AtlasData".into(), "OtherData".into()],
+                installed_at: 11,
+            },
+        );
+        state
+            .installed
+            .insert(stale_owner.into(), Installed { folders: vec!["aTlAsLaYoUt".into()], ..Default::default() });
+        state
+            .installed
+            .insert("folder:Absent".into(), Installed { folders: vec!["Absent".into()], ..Default::default() });
         state.pinned.insert(stale_owner.into());
         state.pinned.insert(partial_owner.into());
         state.ignored.insert(stale_owner.into());
@@ -2822,10 +2928,16 @@ mod tests {
             let mut folders = install::place(&zip_path, &addons, &protected).unwrap();
             folders.sort();
             assert_eq!(folders, vec!["Atlas", "AtlasData", "AtlasLayout"]);
-            assert_eq!(fs::read_to_string(addons.join("AtlasData").join("data.lua")).unwrap(), format!("database {data_version}"));
+            assert_eq!(
+                fs::read_to_string(addons.join("AtlasData").join("data.lua")).unwrap(),
+                format!("database {data_version}")
+            );
             let installed = Installed {
-                source: "github".into(), source_id: "author/Atlas".into(),
-                version: release.into(), folders, installed_at: 22,
+                source: "github".into(),
+                source_id: "author/Atlas".into(),
+                version: release.into(),
+                folders,
+                installed_at: 22,
             };
             record_install(&mut state, "cat:atlas", &installed);
 
@@ -2858,7 +2970,8 @@ mod tests {
 
     #[test]
     fn single_addon_updates_keep_legacy_version_matching() {
-        let mut package = build_packages(&AppState::default(), &Catalog::default(), &[folder("Single", &[], None)]).pop().unwrap();
+        let mut package =
+            build_packages(&AppState::default(), &Catalog::default(), &[folder("Single", &[], None)]).pop().unwrap();
         apply_remote(&mut package, remote("v1.0"), None);
         assert_eq!(package.status, "ok");
         assert!(!package.update_available);
@@ -2884,9 +2997,10 @@ mod tests {
         assert_eq!(pkgs[0].name, "EllesmereUI");
         assert_eq!(pkgs[0].source, None, "but Wago is not a source any more");
         assert_eq!(pkgs[0].installed_version.as_deref(), Some("9.6.7"));
-        assert_eq!(pkgs[0].folders, vec![
-            "EllesmereUI", "EllesmereUIActionBars", "EllesmereUILocales", "EllesmereUIOptions",
-        ]);
+        assert_eq!(
+            pkgs[0].folders,
+            vec!["EllesmereUI", "EllesmereUIActionBars", "EllesmereUILocales", "EllesmereUIOptions",]
+        );
     }
 
     #[test]
@@ -2921,14 +3035,20 @@ mod tests {
         st.installed.insert(
             "github:author/Plugin".into(),
             Installed {
-                source: "github".into(), source_id: "author/Plugin".into(), version: "2.0".into(),
-                folders: vec!["ManagedPlugin".into()], installed_at: 0,
+                source: "github".into(),
+                source_id: "author/Plugin".into(),
+                version: "2.0".into(),
+                folders: vec!["ManagedPlugin".into()],
+                installed_at: 0,
             },
         );
-        let cat: Catalog = serde_json::from_str(r#"{"addons":[
+        let cat: Catalog = serde_json::from_str(
+            r#"{"addons":[
             {"id":"dbm","name":"Deadly Boss Mods","folders":["DBM-Core"]},
             {"id":"dbm-dungeons","name":"DBM Dungeons","folders":["DBM-Party-Forever"]}
-        ]}"#).unwrap();
+        ]}"#,
+        )
+        .unwrap();
         let mut wago = grouped_folder("WagoPlugin", &["DBM-Core"], "DBM-Core");
         wago.wago = Some("another-project".into());
         let mut curse = grouped_folder("CursePlugin", &["DBM-Core"], "DBM-Core");
@@ -2939,12 +3059,15 @@ mod tests {
             folder("DBM-Core", &[], None),
             grouped_folder("DBM-Party-Forever", &["DBM-Core"], "DBM-Core"),
             grouped_folder("ManagedPlugin", &["DBM-Core"], "DBM-Core"),
-            wago, curse, wowi,
+            wago,
+            curse,
+            wowi,
         ];
         let pkgs = build_packages(&st, &cat, &folders);
         assert_eq!(pkgs.len(), folders.len());
-        for key in ["cat:dbm", "cat:dbm-dungeons", "github:author/Plugin",
-            "wago:another-project", "curse:12345", "wowi:67890"] {
+        for key in
+            ["cat:dbm", "cat:dbm-dungeons", "github:author/Plugin", "wago:another-project", "curse:12345", "wowi:67890"]
+        {
             let pkg = pkgs.iter().find(|p| p.key == key).unwrap();
             assert_eq!(pkg.folders.len(), 1, "{key}");
         }
@@ -2960,13 +3083,19 @@ mod tests {
             // Updating an originally standalone addon retains its folder key.
             "folder:ManagedAddon".into(),
             Installed {
-                source: "github".into(), source_id: "author/Managed".into(), version: "1.0".into(),
-                folders: vec!["ManagedAddon".into()], installed_at: 0,
+                source: "github".into(),
+                source_id: "author/Managed".into(),
+                version: "1.0".into(),
+                folders: vec!["ManagedAddon".into()],
+                installed_at: 0,
             },
         );
-        let cat: Catalog = serde_json::from_str(r#"{"addons":[
+        let cat: Catalog = serde_json::from_str(
+            r#"{"addons":[
             {"id":"catalogue-addon","name":"Catalogue addon","folders":["CatalogueAddon"]}
-        ]}"#).unwrap();
+        ]}"#,
+        )
+        .unwrap();
         let mut project = grouped_folder("ProjectAddon", &["SharedFramework"], "SharedFramework");
         project.wago = Some("project-id".into());
         let folders = vec![
@@ -3027,9 +3156,18 @@ mod tests {
         let mut st = AppState::default();
         st.installed.insert(
             "cat:bigwigs".into(),
-            Installed { source: "github".into(), source_id: "x".into(), version: "v1".into(), folders: vec!["BigWigs".into(), "BigWigs_Zone".into()], installed_at: 0 },
+            Installed {
+                source: "github".into(),
+                source_id: "x".into(),
+                version: "v1".into(),
+                folders: vec!["BigWigs".into(), "BigWigs_Zone".into()],
+                installed_at: 0,
+            },
         );
-        let cat: Catalog = serde_json::from_str(r#"{"addons":[{"id":"bigwigs","name":"BigWigs","github":"a/b","folders":["BigWigs"]}]}"#).unwrap();
+        let cat: Catalog = serde_json::from_str(
+            r#"{"addons":[{"id":"bigwigs","name":"BigWigs","github":"a/b","folders":["BigWigs"]}]}"#,
+        )
+        .unwrap();
         let folders = vec![folder("BigWigs", &[], None), folder("BigWigs_Zone", &[], None)];
         let pkgs = build_packages(&st, &cat, &folders);
         assert_eq!(pkgs.len(), 1);
@@ -3041,7 +3179,10 @@ mod tests {
     #[test]
     fn missing_dependencies_are_reported_and_matched_to_catalogue() {
         let st = AppState::default();
-        let cat: Catalog = serde_json::from_str(r#"{"addons":[{"id":"titan","name":"Titan Panel","github":"a/b","folders":["Titan"]}]}"#).unwrap();
+        let cat: Catalog = serde_json::from_str(
+            r#"{"addons":[{"id":"titan","name":"Titan Panel","github":"a/b","folders":["Titan"]}]}"#,
+        )
+        .unwrap();
         let folders = vec![
             folder("TitanReputation", &["Titan", "Blizzard_Foo", "!BugGrabber"], None),
             folder("BugSack", &["!BugGrabber"], None),
@@ -3059,7 +3200,13 @@ mod tests {
         let mut st = AppState::default();
         st.installed.insert(
             "github:someone/Thing".into(),
-            Installed { source: "github".into(), source_id: "someone/Thing".into(), version: "2.0".into(), folders: vec!["Thing".into()], installed_at: 0 },
+            Installed {
+                source: "github".into(),
+                source_id: "someone/Thing".into(),
+                version: "2.0".into(),
+                folders: vec!["Thing".into()],
+                installed_at: 0,
+            },
         );
         let pkgs = build_packages(&st, &Catalog::default(), &[folder("Thing", &[], None)]);
         assert_eq!(pkgs[0].key, "github:someone/Thing");

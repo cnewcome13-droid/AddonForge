@@ -44,17 +44,15 @@ fn encode_png(img: image::DynamicImage) -> anyhow::Result<Vec<u8>> {
 }
 
 fn decode_file(path: &Path) -> anyhow::Result<image::DynamicImage> {
-    let ext = path
-        .extension()
-        .map(|e| e.to_string_lossy().to_ascii_lowercase())
-        .unwrap_or_default();
+    let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
     if ext == "blp" {
         let blp = image_blp::parser::load_blp(path).map_err(|e| anyhow::anyhow!("blp: {e:?}"))?;
         let old = image_blp::convert::blp_to_image(&blp, 0).map_err(|e| anyhow::anyhow!("blp convert: {e:?}"))?;
         // image-blp uses an older `image` crate; hand the pixels over by value.
         let rgba = old.to_rgba8();
         let (w, h) = rgba.dimensions();
-        let ours = image::RgbaImage::from_raw(w, h, rgba.into_raw()).ok_or_else(|| anyhow::anyhow!("blp: bad buffer"))?;
+        let ours =
+            image::RgbaImage::from_raw(w, h, rgba.into_raw()).ok_or_else(|| anyhow::anyhow!("blp: bad buffer"))?;
         return Ok(image::DynamicImage::ImageRgba8(ours));
     }
     Ok(image::open(path)?)
@@ -66,10 +64,10 @@ pub fn resolve_texture(install: &Path, texture: &str) -> Option<PathBuf> {
     let lower = t.to_ascii_lowercase();
     let rel = lower.strip_prefix("interface\\addons\\")?;
     let rel = &t[t.len() - rel.len()..]; // original case, same offset
-    // The TOC is written by the addon's author, so the path is built one plain
-    // folder name at a time. An empty part (`\\server\share`), `.` or `..`, or a
-    // drive letter is refused before anything touches the disk or the network:
-    // on Windows a joined absolute or UNC path would replace the AddOns folder.
+                                         // The TOC is written by the addon's author, so the path is built one plain
+                                         // folder name at a time. An empty part (`\\server\share`), `.` or `..`, or a
+                                         // drive letter is refused before anything touches the disk or the network:
+                                         // on Windows a joined absolute or UNC path would replace the AddOns folder.
     let addons = install.join("Interface").join("AddOns");
     let mut base = addons.clone();
     for part in rel.split('\\') {
@@ -125,14 +123,7 @@ pub async fn remote_icon(client: &reqwest::Client, url: &str) -> Option<String> 
             }
         }
     }
-    let resp = client
-        .get(url)
-        .timeout(Duration::from_secs(15))
-        .send()
-        .await
-        .ok()?
-        .error_for_status()
-        .ok()?;
+    let resp = client.get(url).timeout(Duration::from_secs(15)).send().await.ok()?.error_for_status().ok()?;
     let bytes = read_capped(resp, 2 * 1024 * 1024).await.ok()?;
     let img = image::load_from_memory(&bytes).ok()?;
     let png = encode_png(img).ok()?;
@@ -231,7 +222,8 @@ fn attr(tag: &str, name: &str) -> Option<String> {
     let mut from = 0;
     while let Some(p) = lower[from..].find(name) {
         let at = from + p;
-        let before_ok = at == 0 || !lower.as_bytes()[at - 1].is_ascii_alphanumeric() && lower.as_bytes()[at - 1] != b'-';
+        let before_ok =
+            at == 0 || !lower.as_bytes()[at - 1].is_ascii_alphanumeric() && lower.as_bytes()[at - 1] != b'-';
         let rest = &tag[at + name.len()..];
         let rest_t = rest.trim_start();
         if before_ok && rest_t.starts_with('=') {
@@ -252,7 +244,9 @@ fn attr(tag: &str, name: &str) -> Option<String> {
 /// Badges, logos and widgets are skipped.
 /// Donate buttons and the like are images too; a screenshot they are not.
 fn money_or_button(l: &str) -> bool {
-    ["donate", "paypal", "patreon", "ko-fi", "kofi", "buymeacoffee", "sponsor", "button", "btn_", "btn-"].iter().any(|w| l.contains(w))
+    ["donate", "paypal", "patreon", "ko-fi", "kofi", "buymeacoffee", "sponsor", "button", "btn_", "btn-"]
+        .iter()
+        .any(|w| l.contains(w))
 }
 
 fn first_html_image(html: &str) -> Option<String> {
@@ -267,7 +261,17 @@ fn first_html_image(html: &str) -> Option<String> {
         let canonical = attr(tag, "data-canonical-src").unwrap_or_default().to_ascii_lowercase();
         let alt = attr(tag, "alt").unwrap_or_default().to_ascii_lowercase();
         let probe = format!("{} {}", src.to_ascii_lowercase(), canonical);
-        if probe.contains("shields.io") || probe.contains("badge") || probe.contains(".svg") || probe.contains("discordapp.com/api") || probe.contains("widget") || alt.contains("logo") || alt.contains("badge") || alt.contains("discord") || money_or_button(&probe) || money_or_button(&alt) {
+        if probe.contains("shields.io")
+            || probe.contains("badge")
+            || probe.contains(".svg")
+            || probe.contains("discordapp.com/api")
+            || probe.contains("widget")
+            || alt.contains("logo")
+            || alt.contains("badge")
+            || alt.contains("discord")
+            || money_or_button(&probe)
+            || money_or_button(&alt)
+        {
             continue;
         }
         if allowed_image_host(&src) {
@@ -288,7 +292,15 @@ fn readme_excerpt(md: &str) -> String {
             in_code = !in_code;
             continue;
         }
-        if in_code || line.is_empty() || line.starts_with('#') || line.starts_with("[![") || line.starts_with("![") || line.starts_with('<') || line.starts_with('|') || line.starts_with("---") {
+        if in_code
+            || line.is_empty()
+            || line.starts_with('#')
+            || line.starts_with("[![")
+            || line.starts_with("![")
+            || line.starts_with('<')
+            || line.starts_with('|')
+            || line.starts_with("---")
+        {
             if line.is_empty() && !out.is_empty() && !out.ends_with("\n\n") {
                 out.push_str("\n\n");
             }
@@ -320,7 +332,8 @@ fn readme_excerpt(md: &str) -> String {
     }
     let mut t = out.trim().to_string();
     if t.len() > 700 {
-        let cut = t.char_indices().take_while(|(i, _)| *i < 700).last().map(|(i, c)| i + c.len_utf8()).unwrap_or(t.len());
+        let cut =
+            t.char_indices().take_while(|(i, _)| *i < 700).last().map(|(i, c)| i + c.len_utf8()).unwrap_or(t.len());
         t.truncate(cut);
         t.push('\u{2026}');
     }
@@ -369,7 +382,11 @@ async fn latest_release_notes(client: &reqwest::Client, repo: &str) -> Result<Op
     let v = r.json::<serde_json::Value>().await.map_err(|_| ())?;
     let body = v.get("body").and_then(|b| b.as_str()).map(release_notes).filter(|s| !s.is_empty());
     // "bundle/v12.3.1+v1.0.9" -> "12.3.1+v1.0.9": drop any path prefix and a leading v.
-    let tag = v.get("tag_name").and_then(|t| t.as_str()).map(|t| t.rsplit('/').next().unwrap_or(t).trim_start_matches('v').to_string()).unwrap_or_default();
+    let tag = v
+        .get("tag_name")
+        .and_then(|t| t.as_str())
+        .map(|t| t.rsplit('/').next().unwrap_or(t).trim_start_matches('v').to_string())
+        .unwrap_or_default();
     Ok(body.map(|b| (b, tag)))
 }
 
@@ -395,7 +412,11 @@ pub fn release_notes(md: &str) -> String {
             t.remove(0);
         }
         let t = t.trim_start();
-        let t = t.strip_prefix("- ").or_else(|| t.strip_prefix("* ")).map(|r| format!("\u{2022} {r}")).unwrap_or_else(|| t.to_string());
+        let t = t
+            .strip_prefix("- ")
+            .or_else(|| t.strip_prefix("* "))
+            .map(|r| format!("\u{2022} {r}"))
+            .unwrap_or_else(|| t.to_string());
         let t = strip_inline(&t);
         if t.trim().is_empty() {
             if !out.is_empty() && !out.ends_with("\n\n") {
@@ -471,7 +492,12 @@ pub async fn github_details(client: &reqwest::Client, repo: &str) -> Details {
                         let _ = fs::write(&cache, serde_json::to_vec(&d).unwrap_or_default());
                     }
                 }
-                return Details { summary: d.summary, image: d.image_url.as_deref().and_then(preview_cached), changelog: d.changelog, changelog_version: d.changelog_version };
+                return Details {
+                    summary: d.summary,
+                    image: d.image_url.as_deref().and_then(preview_cached),
+                    changelog: d.changelog,
+                    changelog_version: d.changelog_version,
+                };
             }
         }
     }
@@ -522,7 +548,13 @@ pub async fn github_details(client: &reqwest::Client, repo: &str) -> Details {
         None => None,
     };
     let _ = fs::create_dir_all(cache_dir());
-    let cached = CachedDetails { summary: summary.clone(), image_url: image_url.filter(|_| image.is_some()), changelog: changelog.clone(), changelog_version: changelog_version.clone(), changelog_checked };
+    let cached = CachedDetails {
+        summary: summary.clone(),
+        image_url: image_url.filter(|_| image.is_some()),
+        changelog: changelog.clone(),
+        changelog_version: changelog_version.clone(),
+        changelog_checked,
+    };
     let _ = fs::write(&cache, serde_json::to_vec(&cached).unwrap_or_default());
     Details { summary, image, changelog, changelog_version }
 }
@@ -594,9 +626,15 @@ mod tests {
     #[test]
     fn readme_image_skips_badges_and_resolves_relative() {
         let md = "# Foo\n[![build](https://img.shields.io/x.svg)](x)\n\nText\n\n![shot](docs/shot.png)\n";
-        assert_eq!(first_readme_image(md, "o/r").as_deref(), Some("https://raw.githubusercontent.com/o/r/HEAD/docs/shot.png"));
+        assert_eq!(
+            first_readme_image(md, "o/r").as_deref(),
+            Some("https://raw.githubusercontent.com/o/r/HEAD/docs/shot.png")
+        );
         let md2 = "<img src=\"https://user-images.githubusercontent.com/1/a.png\" width=400>";
-        assert_eq!(first_readme_image(md2, "o/r").as_deref(), Some("https://user-images.githubusercontent.com/1/a.png"));
+        assert_eq!(
+            first_readme_image(md2, "o/r").as_deref(),
+            Some("https://user-images.githubusercontent.com/1/a.png")
+        );
         assert_eq!(first_readme_image("![x](https://evil.example/a.png)", "o/r"), None);
     }
 
@@ -645,7 +683,6 @@ pub(crate) async fn read_capped(mut resp: reqwest::Response, limit: usize) -> an
         out.extend_from_slice(&chunk);
     }
     Ok(out)
-
 }
 
 #[cfg(test)]

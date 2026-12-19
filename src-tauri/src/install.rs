@@ -21,26 +21,74 @@ pub const TMP_DIR: &str = ".addonforge-tmp";
 
 /// File types that have no business inside a WoW addon.
 const FORBIDDEN_EXT: &[&str] = &[
-    "exe", "dll", "sys", "scr", "com", "pif", "cpl", "msi", "msp", "bat", "cmd", "ps1", "psm1",
-    "vbs", "vbe", "js", "jse", "wsf", "wsh", "hta", "jar", "py", "sh", "lnk", "reg", "inf",
-    "ocx", "drv", "app", "dmg", "apk", "command", "dylib", "so", "pkg", "scpt", "tool", "terminal",
-    "pyw", "mjs", "cjs", "url", "chm", "msc", "msix", "msixbundle", "appx", "appxbundle", "wsc", "ws",
-    "psd1", "application", "gadget", "iso", "img", "vhd", "vhdx",
+    "exe",
+    "dll",
+    "sys",
+    "scr",
+    "com",
+    "pif",
+    "cpl",
+    "msi",
+    "msp",
+    "bat",
+    "cmd",
+    "ps1",
+    "psm1",
+    "vbs",
+    "vbe",
+    "js",
+    "jse",
+    "wsf",
+    "wsh",
+    "hta",
+    "jar",
+    "py",
+    "sh",
+    "lnk",
+    "reg",
+    "inf",
+    "ocx",
+    "drv",
+    "app",
+    "dmg",
+    "apk",
+    "command",
+    "dylib",
+    "so",
+    "pkg",
+    "scpt",
+    "tool",
+    "terminal",
+    "pyw",
+    "mjs",
+    "cjs",
+    "url",
+    "chm",
+    "msc",
+    "msix",
+    "msixbundle",
+    "appx",
+    "appxbundle",
+    "wsc",
+    "ws",
+    "psd1",
+    "application",
+    "gadget",
+    "iso",
+    "img",
+    "vhd",
+    "vhdx",
 ];
 
 /// macOS bundles are directories; refuse folders with these extensions.
-const FORBIDDEN_DIR_EXT: &[&str] = &[
-    "app", "bundle", "framework", "kext", "plugin", "workflow", "appex", "prefpane", "saver",
-];
+const FORBIDDEN_DIR_EXT: &[&str] =
+    &["app", "bundle", "framework", "kext", "plugin", "workflow", "appex", "prefpane", "saver"];
 
 /// Clock plus a counter: Update all downloads several addons at once, and two
 /// can start in the same clock tick.
 fn unique() -> String {
     static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let n = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
+    let n = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     format!("{n:x}-{seq}")
 }
@@ -85,11 +133,23 @@ pub fn clean_tmp(addons_dir: &Path) {
                 let target = addons_dir.join(&name);
                 let moved = if target.exists() {
                     fs::create_dir_all(&recovered).is_ok()
-                        && fs::rename(backup.path(), recovered.join(format!("{}-{}", entry.file_name().to_string_lossy(), name.to_string_lossy()))).is_ok()
+                        && fs::rename(
+                            backup.path(),
+                            recovered.join(format!(
+                                "{}-{}",
+                                entry.file_name().to_string_lossy(),
+                                name.to_string_lossy()
+                            )),
+                        )
+                        .is_ok()
                 } else {
                     fs::rename(backup.path(), &target).is_ok()
                 };
-                crate::logi!("recovered interrupted install: {} ({})", name.to_string_lossy(), if target.exists() { "kept as a backup" } else { "restored" });
+                crate::logi!(
+                    "recovered interrupted install: {} ({})",
+                    name.to_string_lossy(),
+                    if target.exists() { "kept as a backup" } else { "restored" }
+                );
                 all_moved &= moved;
             }
         }
@@ -131,12 +191,7 @@ fn extract_limited(archive: &mut zip::ZipArchive<fs::File>, dest: &Path) -> anyh
     Ok(())
 }
 
-pub async fn download(
-    client: &reqwest::Client,
-    url: &str,
-    dest_dir: &Path,
-    filename: &str,
-) -> anyhow::Result<PathBuf> {
+pub async fn download(client: &reqwest::Client, url: &str, dest_dir: &Path, filename: &str) -> anyhow::Result<PathBuf> {
     fs::create_dir_all(dest_dir)?;
     let safe: String = filename
         .chars()
@@ -186,8 +241,23 @@ fn canonical_name(dir: &Path) -> Option<String> {
     // Per-flavour TOCs share a base name: `GatherLite_Tbc`, `GatherLite_Vanilla`
     // -> `GatherLite`. Strip a known suffix, then take the most common base.
     const SUFFIXES: &[&str] = &[
-        "forever", "camelot", "vanilla", "classic", "era", "anniversary", "tbc", "bcc", "wrath", "wotlk", "wotlkc",
-        "cata", "mists", "mop", "standard", "mainline", "retail",
+        "forever",
+        "camelot",
+        "vanilla",
+        "classic",
+        "era",
+        "anniversary",
+        "tbc",
+        "bcc",
+        "wrath",
+        "wotlk",
+        "wotlkc",
+        "cata",
+        "mists",
+        "mop",
+        "standard",
+        "mainline",
+        "retail",
     ];
     let base = |stem: &str| -> String {
         let lower = stem.to_ascii_lowercase();
@@ -216,31 +286,21 @@ fn canonical_name(dir: &Path) -> Option<String> {
 
 fn has_toc(dir: &Path) -> bool {
     fs::read_dir(dir)
-        .map(|rd| {
-            rd.flatten()
-                .any(|e| e.file_name().to_string_lossy().to_ascii_lowercase().ends_with(".toc"))
-        })
+        .map(|rd| rd.flatten().any(|e| e.file_name().to_string_lossy().to_ascii_lowercase().ends_with(".toc")))
         .unwrap_or(false)
 }
 
 /// Work out which extracted directories are addon folders.
 fn addon_dirs(extracted: &Path) -> anyhow::Result<Vec<PathBuf>> {
-    let mut dirs: Vec<PathBuf> = fs::read_dir(extracted)?
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.is_dir())
-        .collect();
+    let mut dirs: Vec<PathBuf> = fs::read_dir(extracted)?.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
     dirs.sort();
     if dirs.is_empty() {
         anyhow::bail!("zip contains no addon folder");
     }
     // A wrapper directory (e.g. "MyAddon-1.2/") holding the real folders.
     if dirs.len() == 1 && !has_toc(&dirs[0]) {
-        let inner: Vec<PathBuf> = fs::read_dir(&dirs[0])?
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| p.is_dir() && has_toc(p))
-            .collect();
+        let inner: Vec<PathBuf> =
+            fs::read_dir(&dirs[0])?.flatten().map(|e| e.path()).filter(|p| p.is_dir() && has_toc(p)).collect();
         if !inner.is_empty() {
             return Ok(inner);
         }
@@ -287,9 +347,32 @@ pub fn safety_scan(root: &Path) -> anyhow::Result<usize> {
                 );
             }
             // Windows and macOS also run by "magic": check the first bytes of anything unusual.
-            if !matches!(ext, "lua" | "xml" | "toc" | "tga" | "blp" | "png" | "jpg" | "jpeg" | "gif" | "ttf" | "otf" | "mp3" | "ogg" | "wav" | "txt" | "md" | "json" | "html" | "css" | "csv") {
+            if !matches!(
+                ext,
+                "lua"
+                    | "xml"
+                    | "toc"
+                    | "tga"
+                    | "blp"
+                    | "png"
+                    | "jpg"
+                    | "jpeg"
+                    | "gif"
+                    | "ttf"
+                    | "otf"
+                    | "mp3"
+                    | "ogg"
+                    | "wav"
+                    | "txt"
+                    | "md"
+                    | "json"
+                    | "html"
+                    | "css"
+                    | "csv"
+            ) {
                 // Fail closed: a file we can't read (e.g. mode 0o111) can't be vetted.
-                let unreadable = || anyhow!("SAFETY: refused, cannot inspect {}", p.strip_prefix(root).unwrap_or(&p).display());
+                let unreadable =
+                    || anyhow!("SAFETY: refused, cannot inspect {}", p.strip_prefix(root).unwrap_or(&p).display());
                 let mut f = fs::File::open(&p).map_err(|_| unreadable())?;
                 let mut head = [0u8; 4];
                 use std::io::Read;
@@ -310,7 +393,9 @@ pub fn safety_scan(root: &Path) -> anyhow::Result<usize> {
                 if n == 4
                     && matches!(
                         head,
-                        [0xFE, 0xED, 0xFA, 0xCE | 0xCF] | [0xCE | 0xCF, 0xFA, 0xED, 0xFE] | [0xCA, 0xFE, 0xBA, 0xBE | 0xBF]
+                        [0xFE, 0xED, 0xFA, 0xCE | 0xCF]
+                            | [0xCE | 0xCF, 0xFA, 0xED, 0xFE]
+                            | [0xCA, 0xFE, 0xBA, 0xBE | 0xBF]
                     )
                 {
                     anyhow::bail!(
@@ -381,8 +466,7 @@ pub fn place_locked(
         let sources: Vec<(PathBuf, String)> = addon_dirs(&extract_dir)?
             .into_iter()
             .map(|src| {
-                let original = src.file_name().ok_or_else(|| anyhow!("bad folder name"))?
-                    .to_string_lossy().to_string();
+                let original = src.file_name().ok_or_else(|| anyhow!("bad folder name"))?.to_string_lossy().to_string();
                 let name = canonical_name(&src).unwrap_or(original);
                 if name.starts_with('.') || name.contains("..") {
                     anyhow::bail!("refusing suspicious folder name {name}");
@@ -462,14 +546,18 @@ pub fn local_zip(path: &Path, addons: &Path, approved: Option<&ZipPlan>) -> anyh
         let mut input = fs::File::open(path)?.take(512 * 1024 * 1024 + 1);
         let mut output = fs::File::create(&copy)?;
         let size = std::io::copy(&mut input, &mut output)?;
-        if size > 512 * 1024 * 1024 { anyhow::bail!("ZIP exceeds the 512 MB limit"); }
+        if size > 512 * 1024 * 1024 {
+            anyhow::bail!("ZIP exceeds the 512 MB limit");
+        }
         drop(output);
         let mut file = fs::File::open(&copy)?;
         let mut hash = Sha256::new();
         let mut buf = [0u8; 65536];
         loop {
             let n = file.read(&mut buf)?;
-            if n == 0 { break; }
+            if n == 0 {
+                break;
+            }
             hash.update(&buf[..n]);
         }
         let extracted = work.join("preview");
@@ -481,17 +569,23 @@ pub fn local_zip(path: &Path, addons: &Path, approved: Option<&ZipPlan>) -> anyh
         let mut folders = Vec::new();
         for dir in addon_dirs(&extracted)? {
             let name = canonical_name(&dir).ok_or_else(|| anyhow!("bad addon folder name"))?;
-            if name.starts_with('.') || name.contains("..") || name.contains(['/', '\\', ':'])
-                || !seen.insert(name.to_ascii_lowercase()) {
+            if name.starts_with('.')
+                || name.contains("..")
+                || name.contains(['/', '\\', ':'])
+                || !seen.insert(name.to_ascii_lowercase())
+            {
                 anyhow::bail!("ZIP has unsafe or duplicate addon folder names");
             }
-            let exists = fs::read_dir(addons)?.flatten().any(|e| e.file_name().to_string_lossy().eq_ignore_ascii_case(&name));
+            let exists =
+                fs::read_dir(addons)?.flatten().any(|e| e.file_name().to_string_lossy().eq_ignore_ascii_case(&name));
             folders.push((name, exists));
         }
         folders.sort();
         let plan = ZipPlan { digest: format!("{:x}", hash.finalize()), folders };
         if let Some(approved) = approved {
-            if approved != &plan { anyhow::bail!("The ZIP or installed folders changed. Preview the ZIP again before installing."); }
+            if approved != &plan {
+                anyhow::bail!("The ZIP or installed folders changed. Preview the ZIP again before installing.");
+            }
             place_locked(&copy, addons, &HashMap::new())?;
         }
         Ok(plan)
@@ -568,7 +662,14 @@ mod tests {
         let addons = root.join("AddOns");
         fs::create_dir_all(addons.join("Example")).unwrap();
         fs::write(addons.join("Example/old.lua"), "old").unwrap();
-        let zip = addon_zip(&root, &[("Example/Example.toc", "## Version: 2"), ("Example/new.lua", "ok"), ("Example_Options/Example_Options.toc", "## Version: 2")]);
+        let zip = addon_zip(
+            &root,
+            &[
+                ("Example/Example.toc", "## Version: 2"),
+                ("Example/new.lua", "ok"),
+                ("Example_Options/Example_Options.toc", "## Version: 2"),
+            ],
+        );
         let plan = local_zip(&zip, &addons, None).unwrap();
         assert_eq!(plan.folders, vec![("Example".into(), true), ("Example_Options".into(), false)]);
         assert!(addons.join("Example/old.lua").exists());
@@ -615,12 +716,15 @@ mod tests {
             fs::create_dir_all(addons.join(name)).unwrap();
             fs::write(addons.join(name).join("keep.lua"), format!("original {name}")).unwrap();
         }
-        let zip = addon_zip(&root, &[
-            ("AAddon/AAddon.toc", "## Version: 2\n"),
-            ("AAddon/new.lua", "new primary"),
-            ("ZDATABASE/ZDatabase.toc", "## Version: 2\n"),
-            ("ZDATABASE/new.lua", "new database"),
-        ]);
+        let zip = addon_zip(
+            &root,
+            &[
+                ("AAddon/AAddon.toc", "## Version: 2\n"),
+                ("AAddon/new.lua", "new primary"),
+                ("ZDATABASE/ZDatabase.toc", "## Version: 2\n"),
+                ("ZDATABASE/new.lua", "new database"),
+            ],
+        );
         let protected = HashMap::from([("zdatabase".into(), "github:author/Database".into())]);
         let error = place(&zip, &addons, &protected).unwrap_err().to_string();
         assert!(error.contains("ZDATABASE"), "{error}");
@@ -639,9 +743,7 @@ mod tests {
         let addons = root.join("AddOns");
         fs::create_dir_all(addons.join("SharedData")).unwrap();
         fs::write(addons.join("SharedData").join("keep.lua"), "keep database").unwrap();
-        let zip = addon_zip(&root, &[
-            ("Project-1.2/SharedData_Forever.toc", "## Version: 2\n"),
-        ]);
+        let zip = addon_zip(&root, &[("Project-1.2/SharedData_Forever.toc", "## Version: 2\n")]);
         let protected = HashMap::from([("shareddata".into(), "folder:SharedData".into())]);
         let error = place(&zip, &addons, &protected).unwrap_err().to_string();
         assert!(error.contains("SharedData"), "{error}");
@@ -657,31 +759,40 @@ mod tests {
         let root = std::env::temp_dir().join(format!("af-owned-missing-{}", unique()));
         let addons = root.join("AddOns");
         let protected = HashMap::from([("shareddata".into(), "github:author/Database".into())]);
-        let zip = addon_zip(&root, &[
-            ("Project-1.2/SharedData_Forever.toc", "## Version: 1\n"),
-            ("Project-1.2/data.lua", "original database"),
-        ]);
+        let zip = addon_zip(
+            &root,
+            &[("Project-1.2/SharedData_Forever.toc", "## Version: 1\n"), ("Project-1.2/data.lua", "original database")],
+        );
         let installed = place(&zip, &addons, &protected).unwrap();
         assert_eq!(installed, vec!["SharedData"]);
-        assert_eq!(fs::read_to_string(addons.join("SharedData").join("SharedData_Forever.toc")).unwrap(), "## Version: 1\n");
+        assert_eq!(
+            fs::read_to_string(addons.join("SharedData").join("SharedData_Forever.toc")).unwrap(),
+            "## Version: 1\n"
+        );
         assert_eq!(fs::read_to_string(addons.join("SharedData").join("data.lua")).unwrap(), "original database");
         assert!(!addons.join("Project-1.2").exists());
 
         fs::create_dir_all(addons.join("AAddon")).unwrap();
         fs::write(addons.join("AAddon").join("keep.lua"), "original primary").unwrap();
-        let zip = addon_zip(&root, &[
-            ("AAddon/AAddon.toc", "## Version: 2\n"),
-            ("AAddon/new.lua", "new primary"),
-            ("Project-2.0/SharedData_Forever.toc", "## Version: 2\n"),
-            ("Project-2.0/data.lua", "new database"),
-        ]);
+        let zip = addon_zip(
+            &root,
+            &[
+                ("AAddon/AAddon.toc", "## Version: 2\n"),
+                ("AAddon/new.lua", "new primary"),
+                ("Project-2.0/SharedData_Forever.toc", "## Version: 2\n"),
+                ("Project-2.0/data.lua", "new database"),
+            ],
+        );
         let error = place(&zip, &addons, &protected).unwrap_err().to_string();
         assert!(error.contains("SharedData"), "{error}");
         assert!(error.contains("github:author/Database"), "{error}");
         assert_eq!(fs::read_to_string(addons.join("AAddon").join("keep.lua")).unwrap(), "original primary");
         assert!(!addons.join("AAddon").join("new.lua").exists());
         assert!(!addons.join("AAddon").join("AAddon.toc").exists());
-        assert_eq!(fs::read_to_string(addons.join("SharedData").join("SharedData_Forever.toc")).unwrap(), "## Version: 1\n");
+        assert_eq!(
+            fs::read_to_string(addons.join("SharedData").join("SharedData_Forever.toc")).unwrap(),
+            "## Version: 1\n"
+        );
         assert_eq!(fs::read_to_string(addons.join("SharedData").join("data.lua")).unwrap(), "original database");
         assert!(!addons.join("Project-2.0").exists());
         fs::remove_dir_all(&root).unwrap();
@@ -693,12 +804,15 @@ mod tests {
         let addons = root.join("AddOns");
         fs::create_dir_all(addons.join("Core")).unwrap();
         fs::write(addons.join("Core").join("old.lua"), "old primary").unwrap();
-        let zip = addon_zip(&root, &[
-            ("Bundle-1.2/Core-2.0/Core_Forever.toc", "## Version: 2\n"),
-            ("Bundle-1.2/Core-2.0/new.lua", "new primary"),
-            ("Bundle-1.2/Data/Data.toc", "## Version: 3\n"),
-            ("Bundle-1.2/Data/new.lua", "new database"),
-        ]);
+        let zip = addon_zip(
+            &root,
+            &[
+                ("Bundle-1.2/Core-2.0/Core_Forever.toc", "## Version: 2\n"),
+                ("Bundle-1.2/Core-2.0/new.lua", "new primary"),
+                ("Bundle-1.2/Data/Data.toc", "## Version: 3\n"),
+                ("Bundle-1.2/Data/new.lua", "new database"),
+            ],
+        );
         let mut installed = place(&zip, &addons, &HashMap::new()).unwrap();
         installed.sort();
         assert_eq!(installed, vec!["Core", "Data"]);
@@ -913,4 +1027,3 @@ mod recovery_tests {
         assert!(!addon.exists());
     }
 }
-

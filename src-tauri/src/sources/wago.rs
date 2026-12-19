@@ -8,7 +8,6 @@
 use super::Remote;
 use serde_json::Value;
 
-
 pub async fn resolve(
     client: &reqwest::Client,
     id: &str,
@@ -35,11 +34,7 @@ pub async fn resolve(
         .map(|s| (*s, &recent[*s]))
         .find(|(_, r)| r.is_object())
         .ok_or_else(|| anyhow::anyhow!("Wago lists no release for Forever"))?;
-    let version = rel["label"]
-        .as_str()
-        .or_else(|| rel["version"].as_str())
-        .unwrap_or("")
-        .to_string();
+    let version = rel["label"].as_str().or_else(|| rel["version"].as_str()).unwrap_or("").to_string();
     let download_url = rel["download_link"]
         .as_str()
         .or_else(|| rel["link"].as_str())

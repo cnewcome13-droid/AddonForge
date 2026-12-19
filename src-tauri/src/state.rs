@@ -69,9 +69,7 @@ impl AppState {
         if let Some(dir) = std::env::var_os("ADDONFORGE_STATE_DIR").filter(|v| !v.is_empty()) {
             return PathBuf::from(dir);
         }
-        dirs::config_dir()
-            .unwrap_or_else(|| PathBuf::from("."))
-            .join("AddonForge")
+        dirs::config_dir().unwrap_or_else(|| PathBuf::from(".")).join("AddonForge")
     }
 
     pub fn path() -> PathBuf {
@@ -110,9 +108,8 @@ impl AppState {
         let tmp = dir.join("state.json.tmp");
         fs::write(&tmp, serde_json::to_vec_pretty(self)?)?;
         let final_path = dir.join("state.json");
-        let current_is_valid = fs::read(&final_path)
-            .map(|b| serde_json::from_slice::<AppState>(&b).is_ok())
-            .unwrap_or(false);
+        let current_is_valid =
+            fs::read(&final_path).map(|b| serde_json::from_slice::<AppState>(&b).is_ok()).unwrap_or(false);
         if current_is_valid {
             let _ = fs::copy(&final_path, dir.join("state.json.bak"));
         }
@@ -161,4 +158,3 @@ mod recovery_tests {
         let _ = fs::remove_dir_all(&dir);
     }
 }
-

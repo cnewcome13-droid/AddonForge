@@ -14,7 +14,8 @@ use sha2::{Digest, Sha256};
 /// maintainer has generated the key pair. With no key the app refuses every
 /// update, which is deliberate: an unsigned update is never installed.
 pub const RELEASE_PUBLIC_KEY: Option<[u8; 32]> = Some([
-    0xe8, 0x38, 0x9e, 0x0f, 0x15, 0x90, 0xe3, 0xb5, 0xaa, 0xda, 0x36, 0x38, 0xae, 0x6e, 0x97, 0xef, 0x13, 0x3d, 0xb5, 0xe7, 0xe2, 0x29, 0x64, 0x02, 0x8d, 0x1f, 0xe1, 0x2d, 0xa3, 0xcd, 0xee, 0xad,
+    0xe8, 0x38, 0x9e, 0x0f, 0x15, 0x90, 0xe3, 0xb5, 0xaa, 0xda, 0x36, 0x38, 0xae, 0x6e, 0x97, 0xef, 0x13, 0x3d, 0xb5,
+    0xe7, 0xe2, 0x29, 0x64, 0x02, 0x8d, 0x1f, 0xe1, 0x2d, 0xa3, 0xcd, 0xee, 0xad,
 ]);
 
 pub fn verified_key() -> Result<[u8; 32]> {
@@ -24,9 +25,8 @@ pub fn verified_key() -> Result<[u8; 32]> {
 /// `sig_b64` is the base64 Ed25519 signature over the exact bytes of `manifest`.
 pub fn verify_manifest(manifest: &[u8], sig_b64: &str, key: &[u8; 32]) -> Result<()> {
     let key = VerifyingKey::from_bytes(key).context("bad release public key")?;
-    let raw = base64::engine::general_purpose::STANDARD
-        .decode(sig_b64.trim())
-        .context("update signature is not base64")?;
+    let raw =
+        base64::engine::general_purpose::STANDARD.decode(sig_b64.trim()).context("update signature is not base64")?;
     let sig = Signature::from_slice(&raw).context("update signature has the wrong length")?;
     key.verify(manifest, &sig).map_err(|_| anyhow!("update signature does not match"))
 }

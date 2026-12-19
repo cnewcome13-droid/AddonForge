@@ -440,7 +440,11 @@ pub enum Pick {
 }
 
 fn release_order(prerelease: bool) -> [u8; 3] {
-    if prerelease { [2, 1, 3] } else { [1, 2, 3] }
+    if prerelease {
+        [2, 1, 3]
+    } else {
+        [1, 2, 3]
+    }
 }
 
 fn is_forever(f: &FileInfo) -> bool {
@@ -526,9 +530,7 @@ pub fn cached_info(id: u64) -> Option<ModInfo> {
 }
 
 pub async fn file(client: &reqwest::Client, mod_id: u64, file_id: u64) -> anyhow::Result<FileInfo> {
-    let resp = request(client, reqwest::Method::GET, format!("{BASE}/mods/{mod_id}/files/{file_id}"))?
-        .send()
-        .await?;
+    let resp = request(client, reqwest::Method::GET, format!("{BASE}/mods/{mod_id}/files/{file_id}"))?.send().await?;
     if let Some(e) = api_error(resp.status().as_u16()) {
         return Err(e);
     }
@@ -542,7 +544,9 @@ pub async fn resolve(client: &reqwest::Client, id: u64, prerelease: bool) -> any
         Pick::Ready(r) => Ok(r),
         Pick::NeedsFile(fid) => {
             let f = file(client, id, fid).await?;
-            remote_from(&f).ok_or_else(|| anyhow::anyhow!("{OPT_OUT}: the author only distributes this addon through CurseForge's own app"))
+            remote_from(&f).ok_or_else(|| {
+                anyhow::anyhow!("{OPT_OUT}: the author only distributes this addon through CurseForge's own app")
+            })
         }
         Pick::OptOut => anyhow::bail!("{OPT_OUT}: the author only distributes this addon through CurseForge's own app"),
         Pick::NoForeverFile => anyhow::bail!("CurseForge has no Forever release for this addon"),
@@ -690,10 +694,8 @@ mod tests {
         assert!(!stable.prerelease);
         assert_eq!(latest_listing(&m, true).unwrap().version, "Bartender4-4.16.1-beta");
         // Nothing published for Forever: nothing to say.
-        let retail_only = ModInfo {
-            latest_files: vec![file(5, "x", 1, &[517], None, "2026-11-05")],
-            ..Default::default()
-        };
+        let retail_only =
+            ModInfo { latest_files: vec![file(5, "x", 1, &[517], None, "2026-11-05")], ..Default::default() };
         assert_eq!(latest_listing(&retail_only, false), None);
     }
 

@@ -12,10 +12,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// TOC flavour suffixes counted as part of a folder (case-insensitive).
-const TOC_SUFFIXES: &[&str] = &[
-    "", "mainline", "bcc", "tbc", "classic", "vanilla", "wrath", "wotlkc", "cata", "mists",
-    "forever", "camelot",
-];
+const TOC_SUFFIXES: &[&str] =
+    &["", "mainline", "bcc", "tbc", "classic", "vanilla", "wrath", "wotlkc", "cata", "mists", "forever", "camelot"];
 /// Files bigger than this are skipped rather than read (no real addon file is).
 const MAX_FILE: u64 = 64 * 1024 * 1024;
 /// A folder that pulls in more files than this is not hashed at all.

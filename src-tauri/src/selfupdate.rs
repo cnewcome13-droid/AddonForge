@@ -12,12 +12,11 @@
 
 use serde::{Deserialize, Serialize};
 use std::path::Path;
+use std::path::PathBuf;
 #[cfg(windows)]
 use std::time::{SystemTime, UNIX_EPOCH};
-use std::path::PathBuf;
 
-pub const LATEST_URL: &str =
-    "https://github.com/Topher121/AddonForge/releases/latest/download/latest.json";
+pub const LATEST_URL: &str = "https://github.com/Topher121/AddonForge/releases/latest/download/latest.json";
 
 /// Where non-Windows users get sent to update by hand.
 #[cfg(not(windows))]
@@ -99,7 +98,8 @@ pub async fn check(client: &reqwest::Client, url_override: Option<&str>) -> Self
     };
     // The manifest is trusted only with a valid signature from the release key.
     let res: anyhow::Result<Latest> = async {
-        let manifest = crate::icons::read_capped(client.get(url).send().await?.error_for_status()?, 1024 * 1024).await?;
+        let manifest =
+            crate::icons::read_capped(client.get(url).send().await?.error_for_status()?, 1024 * 1024).await?;
         let sig_resp = client.get(format!("{url}.sig")).send().await?.error_for_status()?;
         let sig = String::from_utf8(crate::icons::read_capped(sig_resp, 4096).await?)?;
         let key = crate::signing::verified_key()?;
@@ -153,7 +153,8 @@ pub async fn apply(client: &reqwest::Client, latest: &Latest) -> anyhow::Result<
         anyhow::bail!("update has the same filename as the running exe");
     }
     let tmp = dir.join(format!("{name}.part"));
-    let bytes = crate::icons::read_capped(client.get(&latest.url).send().await?.error_for_status()?, 200 * 1024 * 1024).await?;
+    let bytes =
+        crate::icons::read_capped(client.get(&latest.url).send().await?.error_for_status()?, 200 * 1024 * 1024).await?;
     if bytes.len() < 1_000_000 {
         anyhow::bail!("downloaded file is too small to be AddonForge ({} bytes)", bytes.len());
     }
@@ -194,12 +195,7 @@ pub async fn apply(client: &reqwest::Client, latest: &Latest) -> anyhow::Result<
     let marker = dir.join(format!("AddonForge-started-{nanos:x}.flag"));
     // A launch refused by Defender or Windows fails in spawn(), not in the child, so
     // both failure paths go through the same rollback below.
-    let started = match std::process::Command::new(&target)
-        .arg("--replaced")
-        .arg(&old)
-        .arg(&marker)
-        .spawn()
-    {
+    let started = match std::process::Command::new(&target).arg("--replaced").arg(&old).arg(&marker).spawn() {
         Ok(child) => tokio::task::spawn_blocking(move || wait_for_start(child, &marker)).await?,
         Err(e) => {
             crate::loge!("self-update: could not launch the new version: {e}");
@@ -473,4 +469,3 @@ mod rollback_tests {
         assert!(current.is_dir());
     }
 }
-

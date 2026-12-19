@@ -92,11 +92,7 @@ pub struct ResolveOpts<'a> {
     pub prerelease: bool,
 }
 
-pub async fn resolve(
-    client: &reqwest::Client,
-    src: &Source,
-    opts: ResolveOpts<'_>,
-) -> anyhow::Result<Remote> {
+pub async fn resolve(client: &reqwest::Client, src: &Source, opts: ResolveOpts<'_>) -> anyhow::Result<Remote> {
     match src {
         Source::Github(repo) => github::resolve(client, repo, opts.asset_hint, opts.prerelease).await,
         Source::Wago(id) => wago::resolve(client, id, opts.wago_key, opts.prerelease).await,
@@ -125,7 +121,10 @@ pub fn parse_github_repo(input: &str) -> Option<String> {
         return None;
     }
     let ok = |p: &str| {
-        !p.is_empty() && p != "." && p != ".." && p.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        !p.is_empty()
+            && p != "."
+            && p != ".."
+            && p.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
     };
     let (owner, repo) = (parts[0], parts[1].trim_end_matches(".git"));
     if ok(owner) && ok(repo) {
@@ -176,7 +175,10 @@ mod tests {
     #[test]
     fn parses_github_inputs() {
         assert_eq!(parse_github_repo("BigWigsMods/BigWigs").as_deref(), Some("BigWigsMods/BigWigs"));
-        assert_eq!(parse_github_repo("https://github.com/BigWigsMods/BigWigs/releases/tag/v1").as_deref(), Some("BigWigsMods/BigWigs"));
+        assert_eq!(
+            parse_github_repo("https://github.com/BigWigsMods/BigWigs/releases/tag/v1").as_deref(),
+            Some("BigWigsMods/BigWigs")
+        );
         assert_eq!(parse_github_repo("github.com/a/b.git").as_deref(), Some("a/b"));
         assert_eq!(parse_github_repo("nope"), None);
         assert_eq!(parse_github_repo("https://gitlab.com/a/b"), None);

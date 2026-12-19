@@ -60,10 +60,7 @@ pub fn svfix_present(product_dir: &Path) -> bool {
     }
     let addons = product_dir.join("Interface").join("AddOns");
     match std::fs::read_dir(addons) {
-        Ok(entries) => entries
-            .flatten()
-            .take(2000)
-            .any(|e| e.path().join("ForeverSVFixData").exists()),
+        Ok(entries) => entries.flatten().take(2000).any(|e| e.path().join("ForeverSVFixData").exists()),
         Err(_) => false,
     }
 }
@@ -79,10 +76,8 @@ pub fn describe_install(product_dir: &Path) -> Option<WowInstall> {
     }
     let product = read_flavor_info(product_dir).unwrap_or_else(|| {
         // Fall back to the folder name, e.g. "_classic_beta_" -> "classic_beta".
-        let name = product_dir
-            .file_name()
-            .map(|s| s.to_string_lossy().trim_matches('_').to_string())
-            .unwrap_or_default();
+        let name =
+            product_dir.file_name().map(|s| s.to_string_lossy().trim_matches('_').to_string()).unwrap_or_default();
         format!("wow_{name}")
     });
     let (mut flavor, mut label) = product_flavor(&product);
@@ -92,12 +87,7 @@ pub fn describe_install(product_dir: &Path) -> Option<WowInstall> {
         flavor = "forever";
         label = "WoW: Forever".into();
     }
-    Some(WowInstall {
-        path: product_dir.to_string_lossy().to_string(),
-        product,
-        flavor: flavor.to_string(),
-        label,
-    })
+    Some(WowInstall { path: product_dir.to_string_lossy().to_string(), product, flavor: flavor.to_string(), label })
 }
 
 #[cfg(windows)]
@@ -148,11 +138,7 @@ fn root_dirs() -> Vec<PathBuf> {
 pub fn find_installs() -> Vec<WowInstall> {
     let mut found = detect_installations();
     // Forever first, then the rest, stable by path.
-    found.sort_by(|a, b| {
-        (a.flavor != "forever")
-            .cmp(&(b.flavor != "forever"))
-            .then(a.path.cmp(&b.path))
-    });
+    found.sort_by(|a, b| (a.flavor != "forever").cmp(&(b.flavor != "forever")).then(a.path.cmp(&b.path)));
     found
 }
 
@@ -382,11 +368,9 @@ mod tests {
             addon.join("EllesmereUIActionBars_Camelot.toc"),
             "## Interface: 16001\n## Group: \n## gRoUp:  EllesmereUI  \n\
              ## RequiredDeps: EllesmereUI\n## OptionalDeps: OptionalAddon\n",
-        ).unwrap();
-        fs::write(
-            addon.join("EllesmereUIActionBars.toc"),
-            "## Group: OtherSuite\n## Dependencies: LibStub\n",
-        ).unwrap();
+        )
+        .unwrap();
+        fs::write(addon.join("EllesmereUIActionBars.toc"), "## Group: OtherSuite\n## Dependencies: LibStub\n").unwrap();
 
         let folders = scan_addons(&root);
         assert_eq!(folders.len(), 1);
