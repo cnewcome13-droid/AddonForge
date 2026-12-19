@@ -37,6 +37,7 @@ An entry looks like this:
 | `wowi` | one source | WoWInterface file id. |
 | `tukui` | one source | TukUI slug (`elvui`, `tukui`). |
 | `curse` | no | CurseForge project id. Release builds can install from it unless `curse_locked` says the author opted out; other builds treat it as a link. |
+| `folder_title` | no | text every folder's TOC `## Title` contains, e.g. `"Musca Auras"`. Needed when the folder names are shared with other addons (several WeakAuras builds use `WeakAuras`): an installed folder then counts as this entry only if its title contains this text, so another build is never updated from this source. |
 | `asset_hint` | no | substring that picks the right zip when a release has several and no `release.json`, e.g. `"-forever"`. |
 | `forever` | no | `true` if the author ships a Forever build (interface 16001), `false` if not yet, leave out if unsure. Be honest: `true` suppresses the "not for Forever" warning. |
 | `desc`, `category`, `url` | no | shown in Browse |

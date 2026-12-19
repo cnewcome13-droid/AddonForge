@@ -195,6 +195,8 @@ fn build_packages(st: &AppState, cat: &Catalog, folders: &[AddonFolder]) -> Vec<
         let cat_entry = by_folder
             .get(&folder_name)
             .copied()
+            // A shared folder name (WeakAuras) is this entry's only with its TOC title.
+            .filter(|e| e.claims_title(&f.title))
             // QuestieDB can be installed separately. Group only when Questie is present
             // and no other package owns the database folder.
             .filter(|e| {
@@ -397,7 +399,8 @@ fn build_packages(st: &AppState, cat: &Catalog, folders: &[AddonFolder]) -> Vec<
                 if missing.iter().any(|m| m.folder.eq_ignore_ascii_case(d)) {
                     continue;
                 }
-                let ce = by_folder.get(&dl).copied();
+                // Offer an entry with a shared folder name only to its own modules.
+                let ce = by_folder.get(&dl).copied().filter(|e| e.claims_title(&f.title));
                 missing.push(MissingDep {
                     folder: d.clone(),
                     catalog_id: ce.map(|e| e.id.clone()),
@@ -2320,6 +2323,65 @@ mod tests {
             },
         );
         assert_eq!(build_packages(&st, &cat, &[questie, db(Some(555))]).len(), 1);
+    }
+
+    #[test]
+    fn a_shared_folder_name_is_claimed_only_with_the_entry_toc_title() {
+        // Several WeakAuras builds ship a `WeakAuras` folder; only Musca's is Musca.
+        let cat = Catalog {
+            addons: vec![CatalogEntry {
+                id: "musca-auras".into(),
+                name: "Musca Auras".into(),
+                github: Some("dldvlpr-addons-wow/Musca-Auras".into()),
+                folders: vec!["WeakAuras".into(), "WeakAurasOptions".into()],
+                folder_title: Some("musca auras".into()),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let folder = |name: &str, title: &str, deps: &[&str]| AddonFolder {
+            folder: name.into(),
+            title: title.into(),
+            dependencies: deps.iter().map(|d| d.to_string()).collect(),
+            ..Default::default()
+        };
+        let st = AppState::default();
+
+        let musca = build_packages(
+            &st,
+            &cat,
+            &[
+                folder("WeakAuras", "Musca Auras", &[]),
+                folder("WeakAurasOptions", "Musca Auras Options", &["WeakAuras"]),
+            ],
+        );
+        assert_eq!(musca.len(), 1);
+        assert_eq!(musca[0].key, "cat:musca-auras");
+        assert_eq!(musca[0].name, "Musca Auras");
+
+        let other = build_packages(
+            &st,
+            &cat,
+            &[folder("WeakAuras", "WeakAuras", &[]), folder("WeakAurasOptions", "WeakAuras Options", &["WeakAuras"])],
+        );
+        assert!(other.iter().all(|p| !p.key.starts_with("cat:")), "another build is not Musca: {other:?}");
+        assert!(other.iter().all(|p| p.source.is_none()), "nothing may update it from Musca's releases");
+
+        // A missing WeakAuras is offered from the catalogue only to Musca's own modules.
+        let musca_options =
+            build_packages(&st, &cat, &[folder("WeakAurasOptions", "Musca Auras Options", &["WeakAuras"])]);
+        assert_eq!(musca_options[0].missing_deps[0].catalog_id.as_deref(), Some("musca-auras"));
+        let other_options =
+            build_packages(&st, &cat, &[folder("WeakAurasOptions", "WeakAuras Options", &["WeakAuras"])]);
+        assert_eq!(other_options[0].missing_deps[0].catalog_id, None);
+    }
+
+    #[test]
+    fn an_entry_without_folder_title_still_claims_by_folder_name() {
+        let e = CatalogEntry { folders: vec!["Questie".into()], ..Default::default() };
+        assert!(e.claims_title("Anything at all"));
+        let blank = CatalogEntry { folder_title: Some("  ".into()), ..Default::default() };
+        assert!(blank.claims_title("Anything at all"));
     }
 
     #[test]
