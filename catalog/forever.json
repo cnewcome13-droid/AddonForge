@@ -2025,6 +2025,25 @@
       "url": "https://www.curseforge.com/wow/addons/loot-triage",
       "forever": true,
       "added": "2026-12-19"
+    },
+    {
+      "id": "musca-auras",
+      "name": "Musca Auras",
+      "desc": "WeakAuras ported to Forever: custom icons, bars and alerts for buffs, debuffs and cooldowns.",
+      "category": "Buffs",
+      "github": "dldvlpr-addons-wow/Musca-Auras",
+      "curse": 1713094,
+      "folders": [
+        "WeakAuras",
+        "WeakAurasOptions",
+        "WeakAurasArchive",
+        "WeakAurasModelPaths",
+        "WeakAurasTemplates"
+      ],
+      "folder_title": "Musca Auras",
+      "url": "https://github.com/dldvlpr-addons-wow/Musca-Auras",
+      "forever": true,
+      "added": "2026-12-19"
     }
   ],
   "bundles": [
