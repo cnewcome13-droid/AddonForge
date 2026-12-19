@@ -21,13 +21,13 @@ serde_json = "1"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "sync", "io-util"] }
 futures-util = "0.3"
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 dirs = "5"
 anyhow = "1"
 image = { version = "0.25", default-features = false, features = ["png", "tga", "jpeg", "gif"] }
 image-blp = "1"
 base64 = "0.22"
-ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
+ed25519-dalek = "3"
 sha2 = "0.10"
 
 [profile.release]
